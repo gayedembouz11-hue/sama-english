@@ -31,6 +31,7 @@ h2{font-size:15px;margin:16px 0 8px;color:var(--mu);text-transform:uppercase;let
 .cd{min-height:58px;padding:8px;border:1.5px solid var(--bd);border-radius:12px;background:var(--cd);color:var(--tx);font:inherit;font-size:15px}
 .cd.sl{border-color:var(--go);background:var(--al)}.cd.mt{opacity:.35}
 .fb{border-radius:13px;padding:13px;margin:0 0 10px}.fb.ok{background:var(--okb);border:1.5px solid var(--ok)}.fb.ko{background:var(--kob);border:1.5px solid var(--ko)}
+.pl{animation:pl 1s infinite;background:var(--ko)!important;border-color:var(--ko)!important}@keyframes pl{50%{box-shadow:0 0 0 10px rgba(227,166,32,.35)}}
 .big{font-size:44px;font-weight:800;color:var(--ac);line-height:1.1}.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.g2 .b{margin:0}.g5{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.g5 .b{margin:0;text-align:center;padding:12px 0}
 </style></head><body>
 <main id="m"></main>
@@ -45,19 +46,48 @@ try{Object.assign(S,JSON.parse(localStorage.getItem("se-s")||"{}"))}catch(e){}
 const sv=()=>{try{localStorage.setItem("se-s",JSON.stringify(S))}catch(e){}};
 const ORAL=["lis","dic","spk","trs"],WRIT=["til","clo","qcm","par","err","sce","ord"],B2=5000;
 const RK=[[0,"⚓","Novice"],[300,"🚢","Matelot"],[900,"🏗️","Chef de quai"],[1800,"🧭","Officier"],[3000,"👑","Capitaine"]];
+const PT={qcm:8,lis:8,clo:8,par:8,sce:10,til:10,dic:12,err:12,ord:14,spk:14,trs:16};
+function accR(){const h=S.h;return h.length<20?null:h.reduce((s,x)=>s+x[1],0)/h.length}
+function prog(){const v=Math.min(100,S.pts/B2*100),a=accR(),f=a===null?1:Math.max(.5,Math.min(1,a/.9));return{v,f,p:v*f}}
+const thr=e=>Math.min(.92,.8+.12*prog().p/100)-(e&&e.k=="trs"?.07:0);
 const rk=p=>{let r=0;RK.forEach((x,i)=>{if(p>=x[0])r=i});return r};
 const lv=p=>p<20?"B1 · Fondations":p<45?"B1 · Consolidation":p<70?"B1+ · Passerelle vers B2":p<100?"B2 en vue":"B2 atteint 🎉";
 const acc=g=>{const h=S.h.filter(x=>x[0]==g);return h.length>=5?Math.round(100*h.reduce((s,x)=>s+x[1],0)/h.length)+" %":"—"};
+// ---- Moteur de reconnaissance : comparaison mot à mot ----
+const CT={"i'm":"i am","it's":"it is","that's":"that is","there's":"there is","he's":"he is","she's":"she is","we're":"we are","you're":"you are","they're":"they are","i've":"i have","we've":"we have","you've":"you have","they've":"they have","i'll":"i will","we'll":"we will","you'll":"you will","don't":"do not","doesn't":"does not","didn't":"did not","isn't":"is not","aren't":"are not","wasn't":"was not","weren't":"were not","hasn't":"has not","haven't":"have not","won't":"will not","can't":"can not","cannot":"can not","couldn't":"could not","shouldn't":"should not","wouldn't":"would not","mustn't":"must not","let's":"let us","okay":"ok"};
+const NW="zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(" ");
+const toks=s=>nm(s).replace(/-/g," ").split(" ").filter(Boolean).flatMap(w=>(CT[w]||w).split(" ").map(x=>/^\d+$/.test(x)&&+x<=20?NW[+x]:x));
+function lev(a,b){const d=[];for(let i=0;i<=a.length;i++){d[i]=[i];for(let j=1;j<=b.length;j++)d[i][j]=i?0:j}for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]==b[j-1]?0:1));return d[a.length][b.length]}
+function cmp(h,m){const H=toks(h),M=toks(m),n=M.length,k=H.length,D=[],B=[];
+ for(let i=0;i<=n;i++){D[i]=[];B[i]=[];for(let j=0;j<=k;j++){if(!i||!j){D[i][j]=i+j;B[i][j]=i?"d":j?"i":"";continue}
+  const eq=M[i-1]==H[j-1],nr=!eq&&M[i-1].length>=5&&lev(M[i-1],H[j-1])<=1,c=eq?0:nr?.5:1,a=D[i-1][j-1]+c,b=D[i-1][j]+1,d=D[i][j-1]+1,mn=Math.min(a,b,d);
+  D[i][j]=mn;B[i][j]=mn==a?(eq?"e":nr?"n":"s"):mn==b?"d":"i"}}
+ let i=n,j=k;const st=new Array(n).fill("m"),ex=[];
+ while(i||j){const t=B[i][j];if(t=="e"||t=="n"){st[i-1]=t;i--;j--}else if(t=="s"){ex.push(H[j-1]);i--;j--}else if(t=="d")i--;else{ex.push(H[j-1]);j--}}
+ return{sc:M.join("")==H.join("")?1:Math.max(0,1-D[n][k]/Math.max(n,k,1)),M,st,ex:ex.reverse()}}
+const dff=r=>r.M.map((w,i)=>`<span style="color:var(--${r.st[i]=="e"?"ok":r.st[i]=="n"?"go":"ko"});font-weight:700">${esc(w)}</span>`).join(" ")+(r.ex.length?`<br><small>Mots en plus : ${esc(r.ex.join(" "))}</small>`:"")+`<br><small>Vert : bien dit · orange : proche, à affiner · rouge : manquant ou mal reconnu</small>`;
+// ---- Sons ----
+let AC;const initA=()=>{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume()}catch(e){}};document.addEventListener("click",initA);
+function tone(f,t0,d,ty,g){const o=AC.createOscillator(),v=AC.createGain(),t=AC.currentTime+t0;o.type=ty;o.frequency.setValueAtTime(f,t);v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(g,t+.02);v.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(v);v.connect(AC.destination);o.start(t);o.stop(t+d+.05)}
+function snd(k){if(S.snd===0)return;try{initA();
+ if(k=="ok"){tone(659,0,.15,"sine",.28);tone(880,.12,.28,"sine",.28)}
+ if(k=="top")[523,659,784,1047].forEach((f,i)=>tone(f,i*.09,.26,"triangle",.24));
+ if(k=="ko"){tone(196,0,.25,"sawtooth",.16);tone(139,.17,.42,"sawtooth",.16)}
+ if(k=="end")[523,659,784,659,784,1047].forEach((f,i)=>tone(f,i*.12,.3,"triangle",.24));
+ if(k=="low"){tone(392,0,.22,"triangle",.2);tone(330,.22,.4,"triangle",.2)}
+ if(navigator.vibrate)navigator.vibrate(k=="ko"?[90,60,90]:k=="ok"?35:k=="top"||k=="end"?[40,40,40,40,80]:[60])}catch(e){}}
+function pv(){const a=S.acc||"en-US",V=speechSynthesis.getVoices().filter(x=>/^en/i.test(x.lang)),sc=x=>(x.lang.replace("_","-")==a?2:0)+(/google|natural|neural|enhanced|premium/i.test(x.name)?3:0)+(x.localService?0:1);return V.sort((x,y)=>sc(y)-sc(x))[0]||null}
 function streak(){const d=new Set(S.days);let n=0,i=d.has(td())?0:1;while(d.has(dt(i).toISOString().slice(0,10))){n++;i++}return n}
-function say(t,r){if(!("speechSynthesis"in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="en-US";u.rate=r;speechSynthesis.speak(u)}
+function say(t,r){if(!("speechSynthesis"in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t),v=pv();if(v)u.voice=v;u.lang=v?v.lang:(S.acc||"en-US");u.rate=r;speechSynthesis.speak(u)}
+if("speechSynthesis"in window){speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices()}
 const sy=r=>say(Q.it[Q.i].en,r);
 // ---------- Génération des exercices à partir des leçons ----------
 function gen(L){const o=[],P=L.p||[],pool=P.flatMap(p=>tk(p[0]).map(nm).filter(w=>w.length>3));
- P.forEach(p=>{const en=nm(p[0]).split(" "),fr=rnd(P.filter(x=>x!==p)).slice(0,2).map(x=>x[1]),ex=()=>rnd([...new Set(pool)].filter(w=>!en.includes(w))).slice(0,2);
+ P.forEach(p=>{const en=nm(p[0]).split(" "),fr=rnd(P.filter(x=>x!==p)).slice(0,2).map(x=>x[1]),ex=()=>rnd([...new Set(pool)].filter(w=>!en.includes(w))).slice(0,3);
   o.push({k:"til",l:L.id,en:p[0],fr:p[1],ex:ex()},{k:"dic",l:L.id,en:p[0],fr:p[1],ex:ex()},{k:"spk",l:L.id,en:p[0],fr:p[1]},{k:"trs",l:L.id,en:p[0],fr:p[1]});
   if(fr.length==2)o.push({k:"lis",l:L.id,en:p[0],fr:p[1],o:rnd([p[1],...fr])});
   const t=tk(p[0]),w=t.map((x,i)=>i).filter(i=>nm(t[i]).length>3);
-  if(w.length){const ix=w[Math.floor(Math.random()*w.length)],c=nm(t[ix]),d=rnd([...new Set(pool)].filter(z=>z!=c)).slice(0,2);if(d.length==2){const u=t.slice();u[ix]="___";o.push({k:"clo",l:L.id,s:u.join(" "),fr:p[1],a:c,full:p[0],o:rnd([c,...d])})}}});
+  if(w.length){const ix=w[Math.floor(Math.random()*w.length)],c=nm(t[ix]),d=rnd([...new Set(pool)].filter(z=>z!=c)).slice(0,3);if(d.length>=2){const u=t.slice();u[ix]="___";o.push({k:"clo",l:L.id,s:u.join(" "),fr:p[1],a:c,full:p[0],o:rnd([c,...d])})}}});
  (L.q||[]).forEach(q=>o.push({k:"qcm",l:L.id,...q}));(L.x||[]).forEach(x=>o.push({k:"err",l:L.id,...x}));(L.s||[]).forEach(s=>o.push({k:"sce",l:L.id,...s}));
  if((L.r||[]).length>2)o.push({k:"ord",l:L.id,r:L.r});if((L.v||[]).length>3)o.push({k:"par",l:L.id,v:L.v});
  o.forEach(e=>e.key=e.l+e.k+(e.en||e.q||e.w||e.s||"").slice(0,40));return o}
@@ -70,23 +100,24 @@ function go(trap){let pool=[],it=[];
   if(S.trap.length&&it.length>6){const t=rnd(S.trap)[0];if(!it.some(x=>x.key==t.key))it.splice(3+Math.floor(Math.random()*(it.length-3)),1,t)}}
  if(!it.length){alert("Aucun exercice disponible. Actualisez les leçons.");return}
  Q={it,i:0,sc:0,ok:0,strk:0,trap};ini();R(1)}
-function ini(){const e=Q.it[Q.i];Q.fb=null;const s=Q.s={};
+function ini(){const e=Q.it[Q.i];Q.fb=null;Q.t0=Date.now();const s=Q.s={};
  if(["qcm","sce","lis","clo"].includes(e.k))s.o=rnd(e.o);
  if(e.k=="til"||e.k=="dic"){s.ch=rnd([...tk(e.en),...(e.ex||[])].map(w=>({w})));s.a=[]}
  if(e.k=="par"){const v=rnd(e.v).slice(0,5);s.c=rnd(v.flatMap((p,i)=>[{t:p[0],i,s:0},{t:p[1],i,s:1}]));s.m=[];s.sel=-1;s.x=0}
  if(e.k=="err"){s.tk=tk(e.w);s.sel=[]}
  if(e.k=="ord"){s.ch=rnd(e.r.map((x,i)=>({s:x,i})));s.a=[]}}
 // ---------- Accueil : tableau de bord ----------
-function home(){const p=Math.min(100,S.pts/B2*100),r=rk(S.pts),nx=RK[r+1],st=streak(),days=[0,1,2,3,4,5,6].map(i=>i).reverse().map(i=>{const d=dt(i);return[d.toISOString().slice(0,10),"DLMMJVS"[d.getUTCDay()]]}),mx=Math.max(50,...days.map(d=>S.pd[d[0]]||0)),tp=S.pd[td()]||0;
+function home(){const g=prog(),p=g.p,r=rk(S.pts),nx=RK[r+1],st=streak(),a=accR(),days=[6,5,4,3,2,1,0].map(i=>{const d=dt(i);return[d.toISOString().slice(0,10),"DLMMJVS"[d.getUTCDay()]]}),mx=Math.max(50,...days.map(d=>S.pd[d[0]]||0)),tp=S.pd[td()]||0;
  return`<div class="hd"><div class="lg">Sama English</div><div class="sb">Mon anglais, de B1 vers B2</div></div>
 <div class="c"><div class="row"><b>Mon niveau</b><span class="t">${lv(p)}</span></div>
 <div class="lvl"><span>B1</span><div class="pr"><i style="width:${p}%"></i></div><span>B2</span></div>
-<div class="row"><span class="pc">${Math.floor(p)} %</span><span class="mu" style="text-align:right">${S.pts} / ${B2} pts<br>${RK[r][1]} ${RK[r][2]}${nx?" · encore "+(nx[0]-S.pts)+" pts pour "+nx[2]:""}</span></div>
-<small>Estimation indicative fondée sur vos exercices, pas un test officiel.</small></div>
+<div class="row"><span class="pc">${Math.floor(p)} %</span><span class="mu" style="text-align:right">${S.pts} pts · volume ${Math.floor(g.v)} %<br>fiabilité ×${g.f.toFixed(2)}${a===null?"":" · précision récente "+Math.round(a*100)+" %"}<br>${RK[r][1]} ${RK[r][2]}${nx?" · encore "+(nx[0]-S.pts)+" pts pour "+nx[2]:""}</span></div>
+<small>Le B2 exige du volume ET une précision de 90 %. Seuil oral actuel : ${Math.round(thr()*100)} % (il monte avec votre niveau). Estimation indicative, pas un test officiel.</small></div>
 <button class="b go" onclick="go()">▶ Séance du jour<br><small>20 exercices : 10 écrit + 10 oral (speaking et listening)</small></button>
 ${S.trap.length?`<button class="b" onclick="go(1)">🎯 Mes pièges (${S.trap.length}) : les rattraper</button>`:""}
 <h2>Mes indicateurs</h2><div class="kp"><div class="c"><b>${acc(1)}</b><small>🎤 Précision à l’oral</small></div><div class="c"><b>${acc(0)}</b><small>✏️ Précision à l’écrit</small></div><div class="c"><b>🔥 ${st}</b><small>jour${st>1?"s":""} de suite</small></div><div class="c"><b>${tp}</b><small>points aujourd’hui</small></div></div>
 <h2>7 derniers jours</h2><div class="c"><div class="wk">${days.map(d=>`<div><i style="height:${Math.round((S.pd[d[0]]||0)/mx*100)}%"></i><small>${d[1]}</small></div>`).join("")}</div></div>
+<h2>Réglages</h2><button class="b" onclick="S.snd=S.snd===0?1:0;sv();R();snd('ok')">🔔 Sons et vibrations : ${S.snd===0?"coupés":"activés"}</button><button class="b" onclick="S.acc=S.acc=='en-GB'?'en-US':'en-GB';sv();R()">🎙 Accent (voix et micro) : ${S.acc=="en-GB"?"britannique":"américain"}</button>
 <button class="b" onclick="ld()">🔄 Actualiser les leçons</button><p class="mu">${LOAD&&!LS.length?"Chargement…":LS.length+" leçon"+(LS.length>1?"s":"")+" chargée"+(LS.length>1?"s":"")}</p>`}
 function R(top){$("#m").innerHTML=Q?(Q.end?endv():qv()):home();if(top)$("#m").scrollTop=0}
 // ---------- Exercices ----------
@@ -95,7 +126,9 @@ const AU=()=>`<div class="g2"><button class="b" onclick="sy(.95)">🔊 Écouter<
 const HD={til:e=>`<b>${esc(e.fr)}</b>`,dic:e=>AU(),lis:e=>AU(),spk:e=>`<b>${esc(e.en)}</b><br><span class="mu">${esc(e.fr)}</span>`+AU(),trs:e=>`<b>${esc(e.fr)}</b>`,clo:e=>`<b>${esc(e.s)}</b><br><span class="mu">${esc(e.fr)}</span>`,qcm:e=>`<b>${esc(e.q)}</b>`,par:e=>"",err:e=>"",sce:e=>`<b>${esc(e.s)}</b>`,ord:e=>""};
 const MC=()=>Q.s.o.map((x,i)=>`<button class="b" onclick="mc(${i})">${esc(x)}</button>`).join("");
 const TL=(e,s)=>`<div class="box">${s.a.map((i,j)=>`<span class="ch on" onclick="tr(${j})">${esc(s.ch[i].w)}</span>`).join("")}</div><div>${s.ch.map((c,i)=>`<span class="ch ${s.a.includes(i)?"gh":""}" onclick="tp(${i})">${esc(c.w)}</span>`).join("")}</div><button class="b go" style="margin-top:12px" onclick="tv()">Vérifier</button>`;
-const SP=(e,s)=>s.rv?`${e.k=="trs"?`<div class="c"><b>${esc(e.en)}</b></div><button class="b" onclick="sy(.85)">🔊 Écouter le modèle</button>`:""}<p class="mu">Dites la phrase à voix haute, puis notez-vous honnêtement :</p><div class="g5">${[1,2,3,4,5].map(n=>`<button class="b" onclick="aspk(${n})">${n}</button>`).join("")}</div>`:`<button class="b go" onclick="mic()">🎤 Parler</button><p class="mu" id="st">Appuyez, autorisez le micro si on vous le demande, puis parlez.</p><button class="b" onclick="Q.s.rv=1;R()">Micro impossible ? M’auto-évaluer</button>`;
+const SP=(e,s)=>s.rv?`${e.k=="trs"?`<div class="c"><b>${esc(e.en)}</b></div><button class="b" onclick="sy(.85)">🔊 Écouter le modèle</button>`:""}<p class="mu">Dites la phrase à voix haute, puis notez-vous honnêtement :</p><div class="g5">${[1,2,3,4,5].map(n=>`<button class="b" onclick="aspk(${n})">${n}</button>`).join("")}</div>`
+:s.best?`<div class="c">${dff(s.best)}<br>Précision : <b>${Math.round(s.best.sc*100)} %</b> (seuil ${Math.round(thr(e)*100)} %)</div><button class="b go" id="mb" onclick="mic()">🎤 Réessayer (essai offert)</button><p class="mu" id="st">Le micro a pu mal entendre : vous avez un second essai.</p><button class="b" onclick="spkFin()">Valider ce résultat</button>`
+:`<button class="b go" id="mb" onclick="mic()">🎤 Parler</button><p class="mu" id="st">Appuyez, autorisez le micro si on vous le demande, parlez clairement à 20 cm du téléphone.</p><button class="b" onclick="Q.s.rv=1;R()">Micro impossible ? M’auto-évaluer</button>`;
 const BD={qcm:MC,sce:MC,lis:MC,clo:MC,til:TL,dic:TL,spk:SP,trs:SP,
 par:(e,s)=>`<div class="gr">${s.c.map((x,i)=>`<button class="cd ${s.m.includes(i)?"mt":""} ${s.sel==i?"sl":""}" onclick="pp(${i})">${esc(x.t)}</button>`).join("")}</div><p class="mu">Erreurs : ${s.x}</p>`,
 err:(e,s)=>`<div>${s.tk.map((w,i)=>`<span class="ch ${s.sel.includes(i)?"bad":""}" onclick="et(${i})">${esc(w)}</span>`).join("")}</div><button class="b go" style="margin-top:12px" onclick="ev()">Valider</button>`,
@@ -104,34 +137,40 @@ function qv(){const e=Q.it[Q.i],T=TT[e.k];
  return`<div class="pr"><i style="width:${Q.i/Q.it.length*100}%"></i></div><div class="row"><span class="t">${T[0]}${ORAL.includes(e.k)?" · ORAL":""}</span><span class="mu">${Q.i+1}/${Q.it.length} · ${Q.sc} pts</span></div><div class="c"><div class="mu">${T[1]}</div>${HD[e.k](e)}</div>`
  +(Q.fb?Q.fb+`<button class="b go" onclick="nx()">${Q.i+1<Q.it.length?"Suivant ➜":"Voir mon résultat"}</button>`:BD[e.k](e,Q.s))}
 // ---------- Réponses ----------
-function fin(ok,h,pts){const e=Q.it[Q.i];Q.ok+=ok?1:0;Q.strk=ok?Q.strk+1:0;let p=ok?pts:0;if(ok&&Q.strk>2)p+=Math.min(Q.strk-2,5);
+function fin(ok,h,pts){const e=Q.it[Q.i];Q.ok+=ok?1:0;Q.strk=ok?Q.strk+1:0;let p=ok?(pts==null?PT[e.k]:pts):0;if(ok&&!ORAL.includes(e.k)&&Date.now()-Q.t0<=15000)p+=2;if(ok&&Q.strk>2)p+=Math.min(Q.strk-2,5);
  Q.sc+=p;S.pts+=p;S.n++;S.ok+=ok?1:0;S.h.push([ORAL.includes(e.k)?1:0,ok?1:0]);S.h=S.h.slice(-80);S.pd[td()]=(S.pd[td()]||0)+p;if(!S.days.includes(td()))S.days.push(td());
- S.trap=S.trap.filter(t=>t.key!=e.key);if(!ok&&e.k!="par")S.trap.push(e);S.trap=S.trap.slice(-30);sv();
+ S.trap=S.trap.filter(t=>t.key!=e.key);if(!ok&&e.k!="par")S.trap.push(e);S.trap=S.trap.slice(-30);sv();snd(ok?(Q.strk>2?"top":"ok"):"ko");
  Q.fb=`<div class="fb ${ok?"ok":"ko"}"><b>${ok?rnd(["Bien joué !","Parfait !","Excellent !","Au top !"])[0]:"Pas tout à fait"}${p?" +"+p+" pts":""}</b>${Q.strk>2?" 🔥":""}<br>${h}</div>`;R()}
 function mc(i){const e=Q.it[Q.i],c=e.k=="lis"?e.fr:e.k=="clo"?e.a:e.o[0],ok=Q.s.o[i]==c;
- const h=e.k=="lis"?`<b>${esc(e.en)}</b><br>${esc(e.fr)}`:e.k=="clo"?`<b>${esc(e.full)}</b><br>${esc(e.fr)}`:e.k=="qcm"?`Bonne réponse : <b>${esc(c)}</b><br>${esc(e.e)}`:`Meilleure réponse : <b>${esc(c)}</b><br>${esc(e.n)}`;fin(ok,h,10)}
+ const h=e.k=="lis"?`<b>${esc(e.en)}</b><br>${esc(e.fr)}`:e.k=="clo"?`<b>${esc(e.full)}</b><br>${esc(e.fr)}`:e.k=="qcm"?`Bonne réponse : <b>${esc(c)}</b><br>${esc(e.e)}`:`Meilleure réponse : <b>${esc(c)}</b><br>${esc(e.n)}`;fin(ok,h)}
 function tp(i){if(!Q.s.a.includes(i))Q.s.a.push(i);R()}function tr(j){Q.s.a.splice(j,1);R()}
-function tv(){const e=Q.it[Q.i],s=Q.s;if(!s.a.length)return;fin(nm(s.a.map(i=>s.ch[i].w).join(" "))==nm(e.en),"Phrase : <b>"+esc(e.en)+"</b><br>"+esc(e.fr),10)}
-function mic(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition,e=Q.it[Q.i],st=$("#st");
+function tv(){const e=Q.it[Q.i],s=Q.s;if(!s.a.length)return;fin(nm(s.a.map(i=>s.ch[i].w).join(" "))==nm(e.en),"Phrase : <b>"+esc(e.en)+"</b><br>"+esc(e.fr))}
+function rb(){const b=$("#mb");if(b){b.textContent="🎤 Parler";b.onclick=()=>mic();b.classList.remove("pl")}}
+function mic(pf){const SR=window.SpeechRecognition||window.webkitSpeechRecognition,e=Q.it[Q.i],st=$("#st");
  if(!SR){st.textContent="Reconnaissance vocale indisponible ici : utilisez l’auto-évaluation.";return}
- const r=new SR();r.lang="en-US";r.maxAlternatives=3;
- r.onerror=ev=>{st.textContent=(ev.error=="not-allowed"||ev.error=="service-not-allowed"?"Micro refusé : autorisez-le pour ce site, ou ":"Je n’ai rien entendu. Réessayez, ou ")+"utilisez l’auto-évaluation."};
- r.onresult=ev=>{let b="",bs=-1;for(const a of ev.results[0]){const s=sim(a.transcript,e.en);if(s>bs){bs=s;b=a.transcript}}
-  fin(bs>=.8,"Entendu : <i>"+esc(b)+"</i><br>Modèle : <b>"+esc(e.en)+"</b><br><small>Précision estimée : "+Math.round(bs*100)+" % (reconnaissance vocale, indicatif)</small>",10)};
- st.textContent="🎙 Je vous écoute… parlez maintenant.";try{r.start()}catch(x){}}
-function aspk(n){const e=Q.it[Q.i];fin(n>=4,"Modèle : <b>"+esc(e.en)+"</b><br><small>Auto-évaluation "+n+"/5 (points réduits)</small>",6)}
+ const r=new SR();r.lang=S.acc||"en-US";r.maxAlternatives=5;r.interimResults=true;r.continuous=false;let up=0,al=[],last="",dn=0;
+ if(pf!==0)try{if(window.SpeechRecognitionPhrase&&"phrases"in r){r.phrases=[new SpeechRecognitionPhrase(e.en,8),...[...new Set(toks(e.en))].filter(w=>w.length>3).map(w=>new SpeechRecognitionPhrase(w,4))];up=1}}catch(x){}
+ r.onstart=()=>{const b=$("#mb");if(b){b.textContent="⏹ Terminer";b.onclick=()=>r.stop();b.classList.add("pl")}st.textContent="🎙 Parlez maintenant…"};
+ r.onresult=ev=>{const x=ev.results[ev.results.length-1];last=x[0].transcript;if(x.isFinal)al=[...x].map(a=>a.transcript);else st.textContent="🎙 "+last};
+ r.onerror=ev=>{if(dn)return;dn=1;rb();if(up&&/language-not-supported|phrases/.test(ev.error))return mic(0);
+  st.textContent=ev.error=="not-allowed"||ev.error=="service-not-allowed"?"Micro refusé : autorisez-le pour ce site (cadenas ou réglages Chrome), ou utilisez l’auto-évaluation.":ev.error=="no-speech"?"Aucune voix détectée. Rapprochez le téléphone et réessayez.":ev.error=="network"?"Pas de connexion : la reconnaissance vocale en a besoin. Réessayez ou utilisez l’auto-évaluation.":"Micro indisponible ("+ev.error+"). Réessayez ou utilisez l’auto-évaluation."};
+ r.onend=()=>{if(dn)return;dn=1;rb();const c=al.length?al:last?[last]:[];if(!c.length){st.textContent="Je n’ai rien entendu. Rapprochez le téléphone et réessayez.";return}spkRes(c)};
+ try{r.start()}catch(x){st.textContent="Micro occupé : patientez une seconde et réessayez."}}
+function spkRes(c){const e=Q.it[Q.i],s=Q.s;let b=null;c.forEach(t=>{const r=cmp(t,e.en);if(!b||r.sc>b.sc)b=r});s.att=(s.att||0)+1;if(!s.best||b.sc>s.best.sc)s.best=b;if(s.best.sc>=thr(e)||s.att>=2)return spkFin();R()}
+function spkFin(){const e=Q.it[Q.i],r=Q.s.best,t=thr(e);fin(r.sc>=t,dff(r)+`<br>Précision : <b>${Math.round(r.sc*100)} %</b> (seuil ${Math.round(t*100)} %)<br>Modèle : <b>${esc(e.en)}</b><br><small>Reconnaissance vocale du téléphone : indicative.</small>`)}
+function aspk(n){const e=Q.it[Q.i];fin(n>=4,"Modèle : <b>"+esc(e.en)+"</b><br><small>Auto-évaluation "+n+"/5 (points réduits de moitié)</small>",Math.round(PT[e.k]/2))}
 function pp(i){const s=Q.s,c=s.c;if(s.m.includes(i))return;
  if(s.sel<0)s.sel=i;else if(s.sel==i)s.sel=-1;else if(c[s.sel].s==c[i].s)s.sel=i;
- else if(c[s.sel].i==c[i].i){s.m.push(s.sel,i);s.sel=-1;if(s.m.length==c.length)return fin(s.x<3,"Paires trouvées avec "+s.x+" erreur"+(s.x>1?"s":"")+".<br>"+c.filter(x=>!x.s).map(x=>esc(x.t)+" = "+esc(c.find(y=>y.i==x.i&&y.s).t)).join("<br>"),Math.max(3,10-2*s.x))}
+ else if(c[s.sel].i==c[i].i){s.m.push(s.sel,i);s.sel=-1;if(s.m.length==c.length)return fin(s.x<(prog().p<50?3:2),"Paires trouvées avec "+s.x+" erreur"+(s.x>1?"s":"")+".<br>"+c.filter(x=>!x.s).map(x=>esc(x.t)+" = "+esc(c.find(y=>y.i==x.i&&y.s).t)).join("<br>"),Math.max(3,PT.par-2*s.x))}
  else{s.x++;s.sel=-1}R()}
 function et(i){const a=Q.s.sel,j=a.indexOf(i);j<0?a.push(i):a.splice(j,1);R()}
 function ev(){const e=Q.it[Q.i],t=Q.s.tk,b=tk(e.b).map(nm),n=t.map(nm);let st=0;for(let i=0;i+b.length<=n.length;i++)if(b.every((w,j)=>n[i+j]==w)){st=i;break}
  const bad=b.map((_,j)=>st+j).join(),ok=Q.s.sel.slice().sort((x,y)=>x-y).join()==bad;
  let fx=[...t.slice(0,st),...(e.ok?[e.ok]:[]),...t.slice(st+b.length)].join(" ");const pu=((t[st+b.length-1]||"").match(/[.,;!?]+$/)||[""])[0];if(st+b.length==t.length&&pu&&!/[.,;!?]$/.test(fx))fx+=pu;
- fin(ok,"Phrase correcte : <b>"+esc(fx)+"</b><br>"+esc(e.n),10)}
+ fin(ok,"Phrase correcte : <b>"+esc(fx)+"</b><br>"+esc(e.n))}
 function oa(i){if(!Q.s.a.includes(i))Q.s.a.push(i);R()}function orm(j){Q.s.a.splice(j,1);R()}
-function ov(){const e=Q.it[Q.i],s=Q.s;if(!s.a.length)return;fin(s.a.length==s.ch.length&&s.a.every((x,k)=>s.ch[x].i==k),"Ordre correct :<br>"+e.r.map((x,k)=>(k+1)+". "+esc(x)).join("<br>"),12)}
-function nx(){Q.i++;if(Q.i>=Q.it.length){Q.end=1;sv();R(1)}else{ini();R(1)}}
+function ov(){const e=Q.it[Q.i],s=Q.s;if(!s.a.length)return;fin(s.a.length==s.ch.length&&s.a.every((x,k)=>s.ch[x].i==k),"Ordre correct :<br>"+e.r.map((x,k)=>(k+1)+". "+esc(x)).join("<br>"))}
+function nx(){Q.i++;if(Q.i>=Q.it.length){Q.end=1;sv();snd(Q.ok/Q.it.length>=.6?"end":"low");R(1)}else{ini();R(1)}}
 function endv(){const n=Q.it.length,a=Q.ok/n,p=Math.min(100,S.pts/B2*100);
  return`<div class="hd"><div class="sb">Séance terminée</div><div class="lg">${a>=.9?"Magnifique !":a>=.6?"Bon travail !":"Continuez, ça vient !"}</div></div><div class="c"><div class="big">+${Q.sc} pts</div><div class="mu">${Q.ok}/${n} réussis</div><p><b>${lv(p)}</b> · ${Math.floor(p)} % du chemin vers le B2</p>${S.trap.length?`<small>🎯 ${S.trap.length} piège${S.trap.length>1?"s":""} à rattraper</small>`:""}</div><button class="b go" onclick="go(Q.trap)">▶ Encore une séance</button><button class="b" onclick="Q=null;R(1)">🏠 Accueil</button>`}
 // ---------- Chargement des leçons (p-1.json, p-2.json, …) ----------
