@@ -32,16 +32,22 @@ h2{font-size:15px;margin:16px 0 8px;color:var(--mu);text-transform:uppercase;let
 .cd.sl{border-color:var(--go);background:var(--al)}.cd.mt{opacity:.35}
 .fb{border-radius:13px;padding:13px;margin:0 0 10px}.fb.ok{background:var(--okb);border:1.5px solid var(--ok)}.fb.ko{background:var(--kob);border:1.5px solid var(--ko)}
 .pl{animation:pl 1s infinite;background:var(--ko)!important;border-color:var(--ko)!important}@keyframes pl{50%{box-shadow:0 0 0 10px rgba(227,166,32,.35)}}
+.sm{width:auto!important;display:inline-block!important;margin:0 0 0 6px!important;min-height:40px!important;padding:8px 14px!important}
+.b.ok{border-color:var(--ok);background:var(--okb)}.b.ko{border-color:var(--ko);background:var(--kob)}
+.rd p{margin:0 0 .9em;line-height:1.75}.ct{text-transform:none!important;font-size:21px!important;color:var(--tx)!important;letter-spacing:0!important;margin:6px 0 10px!important}
+.gl{text-decoration:underline dotted var(--go);text-underline-offset:4px;text-decoration-thickness:2px}
+.gp{display:none;position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));background:var(--tx);color:var(--bg);border-radius:14px;padding:14px;font-size:17px;z-index:9;box-shadow:0 6px 24px rgba(0,0,0,.35)}.gp small{opacity:.7}
 .big{font-size:44px;font-weight:800;color:var(--ac);line-height:1.1}.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.g2 .b{margin:0}.g5{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.g5 .b{margin:0;text-align:center;padding:12px 0}
 </style></head><body>
 <main id="m"></main>
+<div id="gp" class="gp" onclick="this.style.display='none'"></div>
 <script>
 const $=s=>document.querySelector(s),rnd=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]),tk=s=>s.split(/\s+/).filter(Boolean);
 const nm=s=>s.toLowerCase().replace(/[’‘]/g,"'").replace(/[^\w'\u00e0-\u00ff\s-]/g,"").replace(/\s+/g," ").trim();
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const dt=i=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4-(i||0)*864e5),td=()=>dt().toISOString().slice(0,10);
 function sim(a,b){a=nm(a);b=nm(b);if(!a)return 0;const x=a.split(" "),y=b.split(" "),m={};let c=0;y.forEach(w=>m[w]=(m[w]||0)+1);x.forEach(w=>{if(m[w]>0){c++;m[w]--}});return 2*c/(x.length+y.length)}
-let S={pts:0,days:[],n:0,ok:0,trap:[],h:[],pd:{}},LS=[],Q=null,LOAD=1;
+let S={pts:0,days:[],n:0,ok:0,trap:[],h:[],pd:{},rd:{},fs:19},LS=[],ST=[],Q=null,LOAD=1,V="home",RD=null,RA=0;
 try{Object.assign(S,JSON.parse(localStorage.getItem("se-s")||"{}"))}catch(e){}
 const sv=()=>{try{localStorage.setItem("se-s",JSON.stringify(S))}catch(e){}};
 const ORAL=["lis","dic","spk","trs"],WRIT=["til","clo","qcm","par","err","sce","ord"],B2=5000;
@@ -107,19 +113,52 @@ function ini(){const e=Q.it[Q.i];Q.fb=null;Q.t0=Date.now();const s=Q.s={};
  if(e.k=="err"){s.tk=tk(e.w);s.sel=[]}
  if(e.k=="ord"){s.ch=rnd(e.r.map((x,i)=>({s:x,i})));s.a=[]}}
 // ---------- Accueil : tableau de bord ----------
-function home(){const g=prog(),p=g.p,r=rk(S.pts),nx=RK[r+1],st=streak(),a=accR(),days=[6,5,4,3,2,1,0].map(i=>{const d=dt(i);return[d.toISOString().slice(0,10),"DLMMJVS"[d.getUTCDay()]]}),mx=Math.max(50,...days.map(d=>S.pd[d[0]]||0)),tp=S.pd[td()]||0;
+function home(){const p=prog().p,st=streak(),s=ST.length?ST[ST.length-1]:null,r=s?(S.rd[s.id]||{}):{};
  return`<div class="hd"><div class="lg">Sama English</div><div class="sb">Mon anglais, de B1 vers B2</div></div>
+<div class="c"><div class="row"><b>Mon niveau</b><span class="t">${lv(p)}</span></div><div class="lvl"><span>B1</span><div class="pr"><i style="width:${p}%"></i></div><span>B2</span></div><div class="row"><span class="pc">${Math.floor(p)} %</span><span class="mu">🔥 ${st} jour${st>1?"s":""} · ${S.pts} pts</span></div></div>
+<button class="b go" onclick="go()">▶ Séance du jour<br><small>20 exercices : 10 écrit + 10 oral</small></button>
+<button class="b" onclick="nv('rd')">📖 Lecture<br><small>${s?"« "+esc(s.t)+" » · ≈ "+sMin(s)+" min · "+(r.fin?"✔ terminée":r.a&&Object.keys(r.a).length?"à reprendre":"nouvelle histoire"):"Aucune histoire pour l’instant"}</small></button>
+${S.trap.length?`<button class="b" onclick="go(1)">🎯 Mes pièges (${S.trap.length})</button>`:""}
+<button class="b" onclick="nv('det')" style="text-align:center"><small>📊 Détails et réglages</small></button>`}
+function nv(v){sa();V=v;R(1)}
+function sa(){RA=0;if("speechSynthesis"in window)speechSynthesis.cancel()}
+function det(){const g=prog(),p=g.p,r=rk(S.pts),nx=RK[r+1],st=streak(),a=accR(),days=[6,5,4,3,2,1,0].map(i=>{const d=dt(i);return[d.toISOString().slice(0,10),"DLMMJVS"[d.getUTCDay()]]}),mx=Math.max(50,...days.map(d=>S.pd[d[0]]||0)),tp=S.pd[td()]||0,rn=Object.values(S.rd).reduce((t,x)=>t+Object.keys(x.a||{}).length,0);
+ return`<button class="b sm" style="margin:0 0 10px" onclick="nv('home')">← Accueil</button>
 <div class="c"><div class="row"><b>Mon niveau</b><span class="t">${lv(p)}</span></div>
 <div class="lvl"><span>B1</span><div class="pr"><i style="width:${p}%"></i></div><span>B2</span></div>
 <div class="row"><span class="pc">${Math.floor(p)} %</span><span class="mu" style="text-align:right">${S.pts} pts · volume ${Math.floor(g.v)} %<br>fiabilité ×${g.f.toFixed(2)}${a===null?"":" · précision récente "+Math.round(a*100)+" %"}<br>${RK[r][1]} ${RK[r][2]}${nx?" · encore "+(nx[0]-S.pts)+" pts pour "+nx[2]:""}</span></div>
 <small>Le B2 exige du volume ET une précision de 90 %. Seuil oral actuel : ${Math.round(thr()*100)} % (il monte avec votre niveau). Estimation indicative, pas un test officiel.</small></div>
-<button class="b go" onclick="go()">▶ Séance du jour<br><small>20 exercices : 10 écrit + 10 oral (speaking et listening)</small></button>
-${S.trap.length?`<button class="b" onclick="go(1)">🎯 Mes pièges (${S.trap.length}) : les rattraper</button>`:""}
-<h2>Mes indicateurs</h2><div class="kp"><div class="c"><b>${acc(1)}</b><small>🎤 Précision à l’oral</small></div><div class="c"><b>${acc(0)}</b><small>✏️ Précision à l’écrit</small></div><div class="c"><b>🔥 ${st}</b><small>jour${st>1?"s":""} de suite</small></div><div class="c"><b>${tp}</b><small>points aujourd’hui</small></div></div>
+<div class="kp"><div class="c"><b>${acc(1)}</b><small>🎤 Précision à l’oral</small></div><div class="c"><b>${acc(0)}</b><small>✏️ Précision à l’écrit</small></div><div class="c"><b>🔥 ${st}</b><small>jour${st>1?"s":""} de suite</small></div><div class="c"><b>${tp}</b><small>points aujourd’hui</small></div></div>
 <h2>7 derniers jours</h2><div class="c"><div class="wk">${days.map(d=>`<div><i style="height:${Math.round((S.pd[d[0]]||0)/mx*100)}%"></i><small>${d[1]}</small></div>`).join("")}</div></div>
+<p class="mu">📖 ${rn} chapitre${rn>1?"s":""} lu${rn>1?"s":""} avec question de compréhension</p>
 <h2>Réglages</h2><button class="b" onclick="S.snd=S.snd===0?1:0;sv();R();snd('ok')">🔔 Sons et vibrations : ${S.snd===0?"coupés":"activés"}</button><button class="b" onclick="S.acc=S.acc=='en-GB'?'en-US':'en-GB';sv();R()">🎙 Accent (voix et micro) : ${S.acc=="en-GB"?"britannique":"américain"}</button>
-<button class="b" onclick="ld()">🔄 Actualiser les leçons</button><p class="mu">${LOAD&&!LS.length?"Chargement…":LS.length+" leçon"+(LS.length>1?"s":"")+" chargée"+(LS.length>1?"s":"")}</p>`}
-function R(top){$("#m").innerHTML=Q?(Q.end?endv():qv()):home();if(top)$("#m").scrollTop=0}
+<button class="b" onclick="ld()">🔄 Actualiser les leçons et histoires</button><p class="mu">${LOAD&&!LS.length?"Chargement…":LS.length+" leçon"+(LS.length>1?"s":"")+" · "+ST.length+" histoire"+(ST.length>1?"s":"")}</p>`}
+// ---------- Lecture ----------
+const wc=c=>c.x.join(" ").replace(/\[\[(.+?)\|.+?\]\]/g,"$1").split(/\s+/).length,mn=c=>Math.max(1,Math.round(wc(c)/130)),sMin=s=>s.ch.reduce((a,c)=>a+mn(c),0);
+const fm=t=>esc(t).replace(/\[\[(.+?)\|(.+?)\]\]/g,(m,a,b)=>`<u class="gl" data-f="${b}" onclick="gl(this)">${a}</u>`);
+function gl(el){const g=$("#gp");g.innerHTML="<b>"+esc(el.textContent)+"</b> = "+esc(el.dataset.f)+"<br><small>Touchez pour fermer</small>";g.style.display="block"}
+function fz(d){S.fs=Math.max(16,Math.min(28,S.fs+d*2));sv();R()}
+function rlist(){return`<button class="b sm" style="margin:0 0 10px" onclick="nv('home')">← Accueil</button><h2 class="ct">📖 Lecture</h2>`+(ST.length?ST.slice().reverse().map(s=>{const r=S.rd[s.id]||{},d=r.a?Object.keys(r.a).length:0;return`<button class="b" onclick="op(${s.id})"><b>${esc(s.t)}</b><br><small>Leçon ${s.id} · ${s.ch.length} chapitres · ≈ ${sMin(s)} min · ${r.fin?"✔ terminée":d?"chapitre "+(Math.min(r.c||0,s.ch.length-1)+1)+"/"+s.ch.length:"nouvelle"}</small></button>`}).join(""):`<div class="c">Aucune histoire pour l’instant. Actualisez depuis « Détails et réglages ».</div>`)}
+function op(id){const r=S.rd[id]||{};RD={id,c:r.fin?0:(r.c||0)};V="st";R(1)}
+function story(){const s=RD&&ST.find(x=>x.id==RD.id);if(!s){V="home";return home()}const r=S.rd[s.id]=S.rd[s.id]||{c:0,a:{}},n=s.ch.length;
+ if(RD.done){const ok=Object.values(r.a).filter(x=>x.ok).length;return`<div class="hd"><div class="sb">Histoire terminée</div><div class="lg">Bravo !</div></div><div class="c"><b>${esc(s.t)}</b><p>${ok}/${n} bonnes réponses de compréhension${RD.bonus?" · +30 pts de bonus":""}</p><small>Relisez-la dans quelques jours : la deuxième lecture est toujours plus facile.</small></div><button class="b go" onclick="nv('home')">🏠 Accueil</button><button class="b" onclick="nv('rd')">📖 Autres histoires</button>`}
+ const c=s.ch[RD.c],qa=r.a[RD.c];RD.o=RD.o||{};const o=RD.o[RD.c]=RD.o[RD.c]||rnd(c.q.o);
+ const qo=o.map((t,i)=>`<button class="b ${qa?(t==c.q.o[0]?"ok":qa.t==t?"ko":""):""}" ${qa?"disabled":`onclick="rq(${i})"`}>${esc(t)}</button>`).join("");
+ return`<div class="row"><button class="b sm" style="margin:0" onclick="sa();V='rd';R(1)">← Histoires</button><span><button class="b sm" onclick="fz(-1)">A−</button><button class="b sm" onclick="fz(1)">A+</button></span></div>
+<div class="pr"><i style="width:${(RD.c+1)/n*100}%"></i></div><div class="mu">${esc(s.t)} · chapitre ${RD.c+1}/${n} · ≈ ${mn(c)} min</div>
+<h2 class="ct">${esc(c.t)}</h2><button class="b" onclick="ra()">${RA?"⏹ Arrêter l’audio":"🔊 Écouter ce chapitre"}</button>
+<div class="rd" style="font-size:${S.fs}px">${c.x.map(p=>"<p>"+fm(p)+"</p>").join("")}</div><small>Touchez un mot souligné pour voir son sens.</small>
+<div class="c" style="margin-top:12px"><b>✅ Vérifiez votre compréhension</b><p>${esc(c.q.q)}</p>${qo}${qa?`<div class="fb ${qa.ok?"ok":"ko"}"><b>${qa.ok?"Correct !":"Pas tout à fait"}</b><br>${esc(c.q.e)}</div>`:""}</div>
+<div class="g2"><button class="b" onclick="cn(-1)" ${RD.c?"":"disabled"}>⬅ Précédent</button><button class="b go" onclick="cn(1)">${RD.c<n-1?"Suivant ➜":"Terminer ✔"}</button></div>`}
+function rq(i){const s=ST.find(x=>x.id==RD.id),r=S.rd[s.id],c=s.ch[RD.c];if(r.a[RD.c])return;const t=RD.o[RD.c][i],ok=t==c.q.o[0];r.a[RD.c]={ok:ok?1:0,t};r.c=RD.c;
+ const p=ok?8:0;S.pts+=p;S.h.push([0,ok?1:0]);S.h=S.h.slice(-80);S.pd[td()]=(S.pd[td()]||0)+p;if(!S.days.includes(td()))S.days.push(td());snd(ok?"ok":"ko");sv();R()}
+function cn(d){sa();const s=ST.find(x=>x.id==RD.id),r=S.rd[s.id];
+ if(d>0&&RD.c==s.ch.length-1){if(!r.fin){r.fin=1;S.pts+=30;S.pd[td()]=(S.pd[td()]||0)+30;RD.bonus=1;snd("end")}RD.done=1;sv();R(1);return}
+ RD.c=Math.max(0,RD.c+d);r.c=RD.c;sv();R(1)}
+function ra(){if(RA){sa();R();return}if(!("speechSynthesis"in window)){alert("Voix indisponible sur ce téléphone.");return}
+ const s=ST.find(x=>x.id==RD.id),P=s.ch[RD.c].x.map(t=>t.replace(/\[\[(.+?)\|.+?\]\]/g,"$1")),v=pv();let i=0;speechSynthesis.cancel();RA=1;
+ const nx=()=>{if(!RA||i>=P.length){RA=0;R();return}const u=new SpeechSynthesisUtterance(P[i++]);if(v)u.voice=v;u.lang=v?v.lang:(S.acc||"en-US");u.rate=.92;u.onend=nx;u.onerror=()=>{RA=0};window._u=u;speechSynthesis.speak(u)};nx();R()}
+function R(top){$("#m").innerHTML=Q?(Q.end?endv():qv()):V=="det"?det():V=="rd"?rlist():V=="st"?story():home();if(top)$("#m").scrollTop=0}
 // ---------- Exercices ----------
 const TT={til:["🧩 Reconstruis la phrase","Touchez les mots dans le bon ordre (attention aux intrus)."],dic:["🎧 Dictée express","Écoutez, puis reconstruisez la phrase sans aide écrite."],lis:["🎧 Écoute et devine","Écoutez la phrase, puis choisissez son sens."],spk:["🎤 Répète comme un pro","Écoutez le modèle, puis dites la phrase à voix haute."],trs:["🗣️ Dis-le en anglais","Dites cette phrase en anglais, à voix haute."],clo:["✏️ Mot manquant","Choisissez le mot qui complète la phrase."],qcm:["🎯 Phrase à trou","Choisissez la bonne réponse."],par:["🃏 Paires éclair","Associez chaque mot anglais à son sens."],err:["🔍 Chasse à l’erreur","Touchez le ou les mots fautifs, puis validez."],sce:["🚧 Mise en situation","Quelle réponse est juste ET naturelle ?"],ord:["📋 Texte en puzzle","Touchez les phrases dans l’ordre logique du texte."]};
 const AU=()=>`<div class="g2"><button class="b" onclick="sy(.95)">🔊 Écouter</button><button class="b" onclick="sy(.65)">🐢 Lent</button></div>${"speechSynthesis"in window?"":"<small>Voix indisponible sur ce téléphone.</small>"}`;
@@ -134,7 +173,7 @@ par:(e,s)=>`<div class="gr">${s.c.map((x,i)=>`<button class="cd ${s.m.includes(i
 err:(e,s)=>`<div>${s.tk.map((w,i)=>`<span class="ch ${s.sel.includes(i)?"bad":""}" onclick="et(${i})">${esc(w)}</span>`).join("")}</div><button class="b go" style="margin-top:12px" onclick="ev()">Valider</button>`,
 ord:(e,s)=>`<div class="box">${s.a.map((i,j)=>`<div class="ch on" onclick="orm(${j})">${j+1}. ${esc(s.ch[i].s)}</div>`).join("")}</div>${s.ch.map((c,i)=>`<div class="ch ${s.a.includes(i)?"gh":""}" onclick="oa(${i})">${esc(c.s)}</div>`).join("")}<button class="b go" style="margin-top:12px" onclick="ov()">Vérifier</button>`};
 function qv(){const e=Q.it[Q.i],T=TT[e.k];
- return`<div class="pr"><i style="width:${Q.i/Q.it.length*100}%"></i></div><div class="row"><span class="t">${T[0]}${ORAL.includes(e.k)?" · ORAL":""}</span><span class="mu">${Q.i+1}/${Q.it.length} · ${Q.sc} pts</span></div><div class="c"><div class="mu">${T[1]}</div>${HD[e.k](e)}</div>`
+ return`<div class="pr"><i style="width:${Q.i/Q.it.length*100}%"></i></div><div class="row"><span class="t">${T[0]}${ORAL.includes(e.k)?" · ORAL":""}</span><span class="mu">${Q.i+1}/${Q.it.length} · ${Q.sc} pts <b onclick="if(confirm('Quitter la séance ?')){Q=null;R(1)}" style="padding:6px 8px">✕</b></span></div><div class="c"><div class="mu">${T[1]}</div>${HD[e.k](e)}</div>`
  +(Q.fb?Q.fb+`<button class="b go" onclick="nx()">${Q.i+1<Q.it.length?"Suivant ➜":"Voir mon résultat"}</button>`:BD[e.k](e,Q.s))}
 // ---------- Réponses ----------
 function fin(ok,h,pts){const e=Q.it[Q.i];Q.ok+=ok?1:0;Q.strk=ok?Q.strk+1:0;let p=ok?(pts==null?PT[e.k]:pts):0;if(ok&&!ORAL.includes(e.k)&&Date.now()-Q.t0<=15000)p+=2;if(ok&&Q.strk>2)p+=Math.min(Q.strk-2,5);
@@ -174,10 +213,10 @@ function nx(){Q.i++;if(Q.i>=Q.it.length){Q.end=1;sv();snd(Q.ok/Q.it.length>=.6?"
 function endv(){const n=Q.it.length,a=Q.ok/n,p=Math.min(100,S.pts/B2*100);
  return`<div class="hd"><div class="sb">Séance terminée</div><div class="lg">${a>=.9?"Magnifique !":a>=.6?"Bon travail !":"Continuez, ça vient !"}</div></div><div class="c"><div class="big">+${Q.sc} pts</div><div class="mu">${Q.ok}/${n} réussis</div><p><b>${lv(p)}</b> · ${Math.floor(p)} % du chemin vers le B2</p>${S.trap.length?`<small>🎯 ${S.trap.length} piège${S.trap.length>1?"s":""} à rattraper</small>`:""}</div><button class="b go" onclick="go(Q.trap)">▶ Encore une séance</button><button class="b" onclick="Q=null;R(1)">🏠 Accueil</button>`}
 // ---------- Chargement des leçons (p-1.json, p-2.json, …) ----------
-async function ld(){LOAD=1;if(!Q)R();let L=[];
- try{for(let i=1;i<200;i++){const r=await fetch("p-"+i+".json",{cache:"no-store"});if(!r.ok)break;const j=await r.json();L.push(...(Array.isArray(j)?j:j.lessons||[j]))}}catch(e){}
- if(L.length){try{localStorage.setItem("se-l",JSON.stringify(L))}catch(e){}}else{try{L=JSON.parse(localStorage.getItem("se-l")||"[]")}catch(e){}}
- LS=L.sort((a,b)=>a.id-b.id);LOAD=0;if(!Q)R()}
+async function ld(){LOAD=1;if(!Q)R();let L=[],T=[];
+ try{for(let i=1;i<200;i++){const r=await fetch("p-"+i+".json",{cache:"no-store"});if(!r.ok)break;const j=await r.json();L.push(...(Array.isArray(j)?j:j.lessons||(j.stories?[]:[j])));T.push(...(j.stories||[]))}}catch(e){}
+ if(L.length||T.length){try{localStorage.setItem("se-l",JSON.stringify(L));localStorage.setItem("se-t",JSON.stringify(T))}catch(e){}}else{try{L=JSON.parse(localStorage.getItem("se-l")||"[]");T=JSON.parse(localStorage.getItem("se-t")||"[]")}catch(e){}}
+ LS=L.sort((a,b)=>a.id-b.id);ST=T.sort((a,b)=>a.id-b.id);LOAD=0;if(!Q)R()}
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 R();ld();
 </script></body></html>
