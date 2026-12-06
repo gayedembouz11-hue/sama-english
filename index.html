@@ -40,6 +40,8 @@ h2{font-size:15px;margin:16px 0 8px;color:var(--mu);text-transform:uppercase;let
 .gt{font-size:20px}.gtr{font-size:19px;font-weight:600;color:var(--ac);margin:4px 0}.x{padding:4px 8px;font-size:20px;color:var(--mu)}.gpo main{padding-bottom:340px}
 ::highlight(w){background:rgba(227,166,32,.5);color:inherit}
 textarea{width:100%;box-sizing:border-box;min-height:120px;font:inherit;color:var(--tx);background:var(--cd);border:1.5px solid var(--bd);border-radius:12px;padding:10px;margin:0 0 9px}
+.orb{width:150px;height:150px;border-radius:50%;margin:auto;display:flex;align-items:center;justify-content:center;font-size:64px;background:var(--al);border:3px solid var(--ac)}
+.orb.sp{animation:o1 1.6s infinite}.orb.ls{border-color:var(--ko);background:var(--kob);animation:o2 1s infinite}@keyframes o1{50%{transform:scale(1.08)}}@keyframes o2{50%{box-shadow:0 0 0 18px rgba(180,35,24,.25)}}
 .big{font-size:44px;font-weight:800;color:var(--ac);line-height:1.1}.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.g2 .b{margin:0}.g5{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.g5 .b{margin:0;text-align:center;padding:12px 0}
 </style></head><body>
 <main id="m"></main>
@@ -189,11 +191,143 @@ function rvv(){if(RV.i>=RV.q.length)return`<div class="hd"><div class="sb">Révi
 <div class="c" style="text-align:center"><small>${fw?"Comment dit-on en anglais ?":"Que signifie ce mot ?"}</small><p class="pc" style="font-size:26px;margin:10px 0">${esc(fw?x.f:x.w)}</p>${RV.sh?`<div class="gtr">${esc(fw?x.w:x.f)}</div>${x.c?`<small>“${esc(x.c)}”</small>`:""}`:""}<div class="g2" style="margin-top:10px"><button class="b" onclick="say(S.dic[RV.q[RV.i]].w,.8)">🔊 Écouter</button>${RV.sh?"":`<button class="b go" onclick="RV.sh=1;R()">👁 Voir la réponse</button>`}</div></div>
 ${RV.sh?`<div class="g2"><button class="b" onclick="rvn(0)">✘ À revoir</button><button class="b go" onclick="rvn(1)">✔ Je savais</button></div>`:""}`}
 function rvn(k){const x=S.dic[RV.q[RV.i]];x.k=k?(x.k||0)+1:0;if(k){RV.ok++;S.pts+=2;S.pd[td()]=(S.pd[td()]||0)+2;if(!S.days.includes(td()))S.days.push(td())}snd(k?"ok":"ko");sv();RV.i++;RV.sh=0;R(1);if(RV.i>=RV.q.length)snd("end")}
+// ---------- Discussion orale (100 % voix) ----------
+let DX=null;
+const dxt=ms=>{const s=Math.floor(ms/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")},wt=ms=>new Promise(r=>setTimeout(r,ms)),gt=()=>DX&&DX.pause?new Promise(r=>{DX.gr=r}):Promise.resolve();
+const PPV={seen:"saw",done:"did",gone:"went",taken:"took",written:"wrote",made:"made",found:"found",told:"told"},BSV={saw:"see",went:"go",took:"take",made:"make",found:"find",heard:"hear",told:"tell",reported:"report"},T3={have:"has",do:"does",go:"goes",work:"works",need:"needs",want:"wants",see:"sees",know:"knows",make:"makes",take:"takes",think:"thinks",say:"says"};
+const GR=[
+["occ",/\b(?:was|were|is|are|has been|have been) occurred\b/,"occurred"],
+["inN",/\bin (\d{1,2}(?:[: ]\d{2})? ?(?:am|pm|a m|p m|o clock))\b/,"at $1"],
+["onN",/\bon (\d{1,2}(?:[: ]\d{2})? ?(?:am|pm|a m|p m|o clock))\b/,"at $1"],
+["none",/\bnone (injuries|damages|accidents)\b/,"no $1"],
+["agree",/\bi am agree\b/,"i agree"],
+["yest",/\b(i|we|they|he|she) (?:have|has) (seen|done|gone|taken|written|made|found|told)((?: (?:him|her|it|them|us|you|me|the \w+|a \w+))?) (yesterday|last night|last week|last month|two days ago)\b/,(m,s,v,o,t)=>s+" "+PPV[v]+o+" "+t],
+["shd",/\b(should|must|could) (reported|sounded|checked|stopped|cleaned|asked|noticed|called|warned|seen|done|known|taken)\b/,"$1 have $2"],
+["dur",/\bduring (the \w+ (?:was|were) \w+ing)\b/,"while $1"],
+["whi",/\bwhile (the (?:operation|incident|shift|night|inspection|investigation|meeting))\b/,"during $1"],
+["since",/\bsince (\d+|two|three|four|five|six|a few) (years|months|weeks|days|hours)\b/,"for $1 $2"],
+["ppl",/\bpeople (is|was|has)\b/,(m,v)=>"people "+({is:"are",was:"were",has:"have"})[v]],
+["info",/\b(informations|equipments|advices|staffs)\b/,(m,w)=>w.slice(0,-1)],
+["3s",/\b(he|she|it) (have|do|go|work|need|want|see|know|make|take|think|say)\b/,(m,s,v)=>s+" "+T3[v]],
+["more",/\bmore (better|easier|safer|worse)\b/,"$1"],
+["many",/\bvery much (people|workers|accidents|incidents|reports)\b/,"very many $1"],
+["didn",/\b(did not|didn t|didnt|didn't) (saw|went|took|made|found|heard|told|reported)\b/,(m,a,v)=>a+" "+BSV[v]],
+["plw",/\b(loaders|workers|barriers|cameras|operators|people|injuries) was\b/,"$1 were"],
+["lis",/\blisten (the|my|him|her|them|me)\b/,"listen to $1"],
+["expl",/\bexplain me\b/,"explain to me"],
+["disc",/\bdiscuss about\b/,"discuss"],
+["dep",/\bdepends? of\b/,"depends on"],
+["wnt",/\bi want that (you|he|she|they|we)\b/,"i want $1 to"],
+["said",/\bsaid (me|him|her|us|them)\b/,"told $1"]];
+function dxFind(seg){if(!DX||Date.now()-DX.lf<20000)return null;const n=nm(seg);if(n.split(" ").length<3)return null;
+ for(const [id,re,rp] of GR){if((DX.rc[id]||0)>=2)continue;const m=re.exec(n);if(!m)continue;
+  const pre=n.slice(0,m.index).split(" ").filter(Boolean).slice(-3),post=n.slice(m.index+m[0].length).split(" ").filter(Boolean).slice(0,2),
+  bad=[...pre,m[0],...post].join(" "),good=[...pre,m[0].replace(re,rp),...post].join(" ");
+  if(bad==good)continue;DX.rc[id]=(DX.rc[id]||0)+1;DX.lf=Date.now();return{bad,good,id}}return null}
+function dxCmd(t){const n=nm(t),w=n.split(" ").length,P="^(?:(?:please|sorry|can you|could you|would you|um|uh|okay|ok)\\s+)*";let m;
+ if(w<=8&&new RegExp(P+"(?:stop|that s all|goodbye|let s stop|i want to stop|end the (?:talk|conversation))\\b").test(n))return{c:"stop"};
+ if(w<=6&&/\b(slowly|slower|slow down)\b/.test(n))return{c:"slow"};
+ if(w<=8&&/\b(last (sentence|part|phrase)|key phrase|that phrase|the phrase)\b/.test(n))return{c:"phrase"};
+ if(w<=7&&new RegExp(P+"(?:repeat|say (?:that|it) again|say again|once more|one more time|come again|pardon)\\b").test(n))return{c:"repeat"};
+ if(w<=9&&(m=/^(?:what does|what do you mean by|what is the meaning of|meaning of|translate)\s+(.+?)(?:\s+mean|\s+in french)?$/.exec(n)))return{c:"mean",q:m[1]};
+ if(w<=9&&/^(?:how (?:should|can|do) i (?:say|put) (?:that|it)|help me|can you help me|correct me)/.test(n))return{c:"help"};
+ if(w<=8&&/(don t understand|do not understand|too fast|i am lost|confused)/.test(n))return{c:"slow"};
+ return null}
+function sp(t,r,lang){return new Promise(res=>{if(!("speechSynthesis"in window)||!t){res();return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t),v=lang?null:pv();if(v)u.voice=v;u.lang=lang||(v?v.lang:(S.acc||"en-US"));u.rate=r||1;let d=0,to;const f=()=>{if(!d){d=1;clearTimeout(to);res()}};u.onend=f;u.onerror=f;to=setTimeout(f,Math.max(3500,t.length*100/(r||1))+3000);window._u=u;speechSynthesis.speak(u)})}
+function ors(st){const o=$("#orb"),l=$("#ost");if(!o)return;o.className="orb "+(st=="speak"?"sp":st=="listen"?"ls":"");o.textContent=st=="speak"?"🔊":st=="listen"?"🎙":"💭";if(l)l.textContent=st=="speak"?"Fatou parle…":st=="listen"?"À vous : parlez…":"…"}
+async function dxSay(t,r){if(!DX||DX.end)return;await gt();if(!DX||DX.end)return;ors("speak");await sp(t,r)}
+async function dxListen(i0,i1,max){await gt();if(!DX||DX.end)return{end:1};
+ if(DX.pending){const c=DX.pending;DX.pending=null;return{cmd:c,txt:""}}
+ ors("think");await wt(250);if(S.snd!==0){try{initA();tone(880,0,.09,"sine",.12)}catch(e){}}await wt(250);if(!DX||DX.end)return{end:1};ors("listen");
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition,me=DX;
+ return new Promise(res=>{let done=0,acc="",any=0,r,idle,cap;
+  const fin=o=>{if(done)return;done=1;clearTimeout(idle);clearTimeout(cap);me.fin=null;try{if(r){r.onend=null;r.stop()}}catch(e){}me.rec=null;res(Object.assign({txt:acc.trim()},o||{}))};
+  me.fin=fin;const bump=ms=>{clearTimeout(idle);idle=setTimeout(()=>fin({}),ms)};cap=setTimeout(()=>fin({}),max||75000);
+  const start=()=>{if(done)return;r=new SR();me.rec=r;r.lang=S.acc||"en-US";r.continuous=true;r.interimResults=true;r.maxAlternatives=1;
+   r.onresult=ev=>{let it="";for(let i=ev.resultIndex;i<ev.results.length;i++){const x=ev.results[i],t=x[0].transcript.trim();if(!x.isFinal){it+=" "+t;continue}if(!t)continue;any=1;
+     const c=dxCmd(t);if(c)return fin({cmd:c,seg:t});acc+=" "+t;const f=dxFind(t);if(f)return fin({fix:f,seg:t})}
+    const e=$("#hr");if(e&&me.hr)e.textContent=(acc+" "+it).trim();bump(any?(i1||2800):(i0||7000))};
+   r.onerror=ev=>{if(ev.error=="not-allowed"||ev.error=="service-not-allowed")fin({err:"perm"});else if(ev.error=="network")fin({err:"net"})};
+   r.onend=()=>{if(!done)gt().then(()=>{if(!done)start()})};
+   try{r.start()}catch(e){setTimeout(start,400)}};
+  start();bump(i0||7000)})}
+async function dxMean(q){q=(q||"").trim();ors("speak");if(!q){await sp("Which word or phrase?",1);return}
+ try{const r=await trn(q);await sp(q,.8);await sp("In French:",1);await sp(r.t,1,"fr-FR")}catch(e){await sp("Sorry, I can’t translate that right now.",1)}}
+async function dxCmdRun(c,b){const k=typeof c=="string"?c:c.c;ors("speak");
+ if(k=="repeat")await sp(DX.last,1);
+ else if(k=="slow")await sp(DX.last,.6);
+ else if(k=="phrase"){const p=DX.kp||(DX.last.split(/(?<=[.!?])\s+/).filter(Boolean).slice(-2,-1)[0]||DX.last);await sp("The key phrase is:",1);await sp(p,.65);await sp(p,.9)}
+ else if(k=="mean")await dxMean(c.q);
+ else if(k=="help")await sp(b&&b.m?"You could say: "+b.m:"Say what you think in a full sentence, and give a reason with because.",.9);
+ else if(k=="stop")DX.end=1}
+async function dxFix(f){const F={bad:f.bad,good:f.good,ok:0};DX.fixes.push(F);
+ await dxSay("Sorry to stop you. You said: "+f.bad+". A better way to say it is: "+f.good+". Can you say it again?");
+ for(let k=0,g=0;k<2&&g<6&&DX&&!DX.end;g++){const r=await dxListen(8000,2200,20000);if(r.pause||r.cmd){if(r.cmd)await dxCmdRun(r.cmd,null);continue}if(r.err||r.end)return;
+  if(r.txt&&sim(r.txt,f.good)>=.7){F.ok=1;await dxSay(rnd(["Perfect!","Yes, that’s it.","Much better!"])[0]);break}
+  if(k==0)await dxSay("Almost. Listen again: "+f.good+". Once more?");else await dxSay("That’s fine, keep practising it.");k++}
+ await dxSay("Please continue.")}
+const isQ=u=>{const n=nm(u);return n.split(" ").length<=12&&!/because/.test(n)&&/^(what|when|where|who|why|how|which|did|was|were|is|are|do|does|can|could|tell me)\b/.test(n)};
+const dxFaq=u=>{const n=nm(u),x=(DX.s.dx.faq||[]).find(f=>new RegExp(f.k).test(n));return x?x.a:"Good question. I’m not sure about that detail. Let’s continue."};
+async function dxBeat(b){const me=DX;me.last=b.a.join(" ")+" "+(b.p||"");me.kp=b.kp||"";
+ for(const l of b.a){await dxSay(l);await wt(250)}if(b.p)await dxSay(b.p);
+ let acc="",fu=0,n=0;
+ while(DX===me&&!me.end&&n++<12){const r=await dxListen(8000,b.long?4500:2800);
+  if(r.end||me.end)return;if(r.err){await dxErr(r.err);me.end=1;return}
+  if(r.pause)continue;if(r.cmd){await dxCmdRun(r.cmd,b);continue}
+  if(r.fix){acc+=" "+r.txt;await dxFix(r.fix);continue}
+  const u=r.txt;
+  if(!u){me.sil++;if(me.sil>=3){await dxSay("I can’t hear you. Please check your microphone.");me.sil=0;dxPause();continue}if(n<=2){await dxSay(rnd(["Take your time.","No rush, I’m listening."])[0]);continue}break}
+  me.sil=0;
+  if(isQ(u)&&!acc.trim()){await dxSay(dxFaq(u));await dxSay("Anyway, back to what I was saying.");if(b.p)await dxSay(b.p);continue}
+  acc+=" "+u;
+  if(acc.trim().split(/\s+/).length<6&&!fu){fu=1;await dxSay(b.f||"Tell me a little more, please.");continue}
+  break}
+ if(DX!==me||me.end)return;
+ if(acc.trim())me.turns++;await dxReact(acc,b)}
+async function dxReact(acc,b){const n=nm(acc);let s="",weak=0;
+ if(b.kc){weak=b.kc.filter(g=>!new RegExp(g).test(n)).length>b.kc.length/3;s=weak?"Not bad. Here is how I would say it.":rnd(["That’s a clear summary.","Very good. You covered the key ideas.","Nicely said."])[0]}
+ else{const x=(b.r||[]).find(x=>new RegExp(x.k).test(n));s=x?x.s:(b.d||"I see.")}
+ const pr=(DX.s.dx.tg||[]).find(t=>!DX.used[t]&&n.includes(t));if(pr){DX.used[pr]=1;s+=" Nice use of: "+pr+"."}
+ await dxSay(s);if(b.kc&&weak&&b.m){await dxSay(b.m);DX.last=b.m}await wt(300)}
+async function dxErr(c){const t=c=="perm"?"I can’t access the microphone. Please allow it in your browser settings, then start again.":"I need an internet connection for speech recognition. Please try again later.";ors("speak");await sp(t,1)}
+async function dxClose(){const me=DX,m=Math.max(1,Math.round((Date.now()-me.t0)/60000));ors("speak");
+ await sp("Thank you for this conversation. We talked for about "+m+" minute"+(m>1?"s":"")+(me.fixes.length?", and I corrected you "+me.fixes.length+" time"+(me.fixes.length>1?"s":""):"")+". Keep practising, you are doing great!",1)}
+async function dxRun(){const me=DX;try{const B=me.s.dx;
+ for(let i=0;i<B.beats.length&&DX===me&&!me.end;i++)await dxBeat(B.beats[i]);
+ let xi=0;while(DX===me&&!me.end&&Date.now()-me.t0<300000&&xi<(B.bonus||[]).length)await dxBeat(B.bonus[xi++]);
+ if(DX===me&&!me.end&&B.wrap)await dxBeat(B.wrap);
+ if(DX===me&&!me.quit)await dxClose();
+ if(DX===me)dxFinish()}catch(e){if(DX===me)dxFinish()}}
+function dxFinish(){const me=DX;if(!me||me.ph=="end")return;clearInterval(me.tm);try{if(me.rec){me.rec.onend=null;me.rec.stop()}}catch(e){}try{me.wl&&me.wl.release()}catch(e){}if("speechSynthesis"in window)speechSynthesis.cancel();
+ me.el=Date.now()-me.t0;const okf=me.fixes.filter(f=>f.ok).length,d=(S.dx=S.dx||{}),k=d[me.s.id]=d[me.s.id]||{n:0};let p=me.turns*4+okf*3;k.n++;me.bonus=0;
+ if(me.el>=300000&&me.turns>=8&&!k.bonus){k.bonus=1;me.bonus=40;p+=40}
+ me.pts=p;S.pts+=p;S.pd[td()]=(S.pd[td()]||0)+p;if(!S.days.includes(td()))S.days.push(td());snd(me.el>=300000?"end":"low");sv();me.ph="end";if(V=="dx")R(1)}
+async function dx0(id){const s=ST.find(x=>x.id==id);if(!s||!s.dx)return;
+ if(!(window.SpeechRecognition||window.webkitSpeechRecognition)||!("speechSynthesis"in window)){alert("La discussion orale demande la reconnaissance vocale de Chrome sur Android.");return}
+ sa();cc();if(DX)clearInterval(DX.tm);DX={s,t0:Date.now(),turns:0,fixes:[],used:{},rc:{},lf:0,sil:0,pts:0,pause:0,end:0,last:"",kp:"",hr:0};
+ try{if(navigator.wakeLock)DX.wl=await navigator.wakeLock.request("screen")}catch(e){}
+ DX.tm=setInterval(()=>{const e=$("#dt");if(e&&DX)e.textContent=dxt(Date.now()-DX.t0)},1000);V="dx";R(1);dxRun()}
+function dxTap(c){if(!DX||DX.ph=="end")return;if(DX.fin)DX.fin({cmd:{c}});else{DX.pending={c};if("speechSynthesis"in window)speechSynthesis.cancel()}}
+function dxPause(){if(!DX||DX.ph=="end")return;const b=$("#pz");if(DX.pause){DX.pause=0;if(b)b.textContent="⏸ Pause";if(DX.gr){const g=DX.gr;DX.gr=null;g()}}else{DX.pause=1;if(b)b.textContent="▶ Reprendre";if("speechSynthesis"in window)speechSynthesis.cancel();if(DX.fin)DX.fin({pause:1})}}
+function dxQuit(){if(!confirm("Terminer la discussion ?"))return;DX.quit=1;DX.end=1;if(DX.fin)DX.fin({end:1});if(DX.gr){const g=DX.gr;DX.gr=null;g()}dxFinish()}
+function dxv(){if(DX.ph=="end")return dxe();
+ return`<div class="row"><button class="b sm" style="margin:0" onclick="dxQuit()">✕ Terminer</button><span class="t">⏱ <span id="dt">${dxt(Date.now()-DX.t0)}</span></span></div>
+<div style="text-align:center;margin:24px 0 8px"><div id="orb" class="orb sp">🔊</div><p id="ost" class="mu" style="margin-top:14px">Fatou parle…</p><p id="hr" class="mu" style="min-height:20px"></p></div>
+<div class="g2"><button class="b" onclick="dxTap('repeat')">🔁 Répéter</button><button class="b" onclick="dxTap('slow')">🐢 Plus lent</button></div>
+<div class="g2" style="margin-top:8px"><button class="b" id="pz" onclick="dxPause()">⏸ Pause</button><button class="b" onclick="dxTap('help')">🆘 Comment dire ?</button></div>
+<p class="mu" style="text-align:center;margin-top:14px">Dites à voix haute : <b>repeat</b> · <b>slowly</b> · <b>what does … mean</b> · <b>how should I say that</b></p>
+<button class="b" style="text-align:center" onclick="DX.hr=!DX.hr;this.textContent=DX.hr?'🙈 Masquer ce que le micro entend':'👁 Voir ce que le micro entend'">👁 Voir ce que le micro entend</button>`}
+function dxcp(){const t=DX&&DX.s.d?DX.s.d.p:"";(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>alert("Sujet copié. Ouvrez l’app Claude, lancez le mode vocal si disponible, puis collez-le.")).catch(()=>prompt("Copiez ce message :",t))}
+function dxe(){const me=DX,okf=me.fixes.filter(f=>f.ok).length,u=Object.keys(me.used);
+ return`<div class="hd"><div class="sb">Discussion terminée</div><div class="lg">${me.el>=300000?"Bravo !":"Bon début !"}</div></div>
+<div class="c"><b>⏱ ${dxt(me.el)}</b> ${me.el>=300000?"· plus de 5 minutes de discussion ✔":"· moins de 5 minutes"}<br>${me.turns} prise${me.turns>1?"s":""} de parole · ${me.fixes.length} correction${me.fixes.length>1?"s":""} (${okf} répétée${okf>1?"s":""} correctement) · +${me.pts} pts${me.bonus?" · dont 40 de bonus":""}${u.length?`<br><small>Expressions du cours bien utilisées : ${esc(u.join(", "))}</small>`:""}</div>
+${me.fixes.length?`<h2>À retenir</h2>`+me.fixes.map(f=>`<div class="c"><small>Vous avez dit</small><br><span style="color:var(--ko)">${esc(f.bad)}</span><br><small>Mieux</small><br><b style="color:var(--ok)">${esc(f.good)}</b> <span class="x" onclick="say(this.dataset.t,.8)" data-t="${esc(f.good)}">🔊</span></div>`).join(""):'<div class="c">Aucune correction nécessaire cette fois 👏</div>'}
+<button class="b go" onclick="dx0(${me.s.id})">🔁 Refaire une discussion</button>${me.s.d&&me.s.d.p?`<button class="b" onclick="dxcp()">💬 Conversation libre avec Claude (copier le sujet)</button>`:""}<button class="b" onclick="DX=null;nv('rd')">📖 Histoires</button><button class="b" onclick="DX=null;nv('home')">🏠 Accueil</button>`}
 function fz(d){S.fs=Math.max(16,Math.min(28,S.fs+d*2));sv();R()}
-function rlist(){return`<button class="b sm" style="margin:0 0 10px" onclick="nv('home')">← Accueil</button><h2 class="ct">📖 Lecture</h2><button class="b" onclick="nv('dic')">📒 Mon dictionnaire (${S.dic.length})</button>`+(ST.length?ST.slice().reverse().map(s=>{const r=S.rd[s.id]||{},d=r.a?Object.keys(r.a).length:0;return`<button class="b" onclick="op(${s.id})"><b>${esc(s.t)}</b><br><small>Leçon ${s.id} · ${s.ch.length} chapitres · ≈ ${sMin(s)} min · ${r.fin?"✔ terminée":d?"chapitre "+(Math.min(r.c||0,s.ch.length-1)+1)+"/"+s.ch.length:"nouvelle"}</small></button>${r.fin&&s.d?`<button class="b" onclick="dl0(${s.id})">🎙 Entretien oral sur cette histoire</button>`:""}`}).join(""):`<div class="c">Aucune histoire pour l’instant. Actualisez depuis « Détails et réglages ».</div>`)}
+function rlist(){return`<button class="b sm" style="margin:0 0 10px" onclick="nv('home')">← Accueil</button><h2 class="ct">📖 Lecture</h2><button class="b" onclick="nv('dic')">📒 Mon dictionnaire (${S.dic.length})</button>`+(ST.length?ST.slice().reverse().map(s=>{const r=S.rd[s.id]||{},d=r.a?Object.keys(r.a).length:0;return`<button class="b" onclick="op(${s.id})"><b>${esc(s.t)}</b><br><small>Leçon ${s.id} · ${s.ch.length} chapitres · ≈ ${sMin(s)} min · ${r.fin?"✔ terminée":d?"chapitre "+(Math.min(r.c||0,s.ch.length-1)+1)+"/"+s.ch.length:"nouvelle"}</small></button>${r.fin&&s.dx?`<button class="b" onclick="dx0(${s.id})">🗣 Discussion orale avec Fatou</button>`:r.fin&&s.d?`<button class="b" onclick="dl0(${s.id})">🎙 Entretien oral sur cette histoire</button>`:""}`}).join(""):`<div class="c">Aucune histoire pour l’instant. Actualisez depuis « Détails et réglages ».</div>`)}
 function op(id){const r=S.rd[id]||{};RD={id,c:r.fin?0:(r.c||0)};V="st";R(1)}
 function story(){const s=RD&&ST.find(x=>x.id==RD.id);if(!s){V="home";return home()}const r=S.rd[s.id]=S.rd[s.id]||{c:0,a:{}},n=s.ch.length;
- if(RD.done){const ok=Object.values(r.a).filter(x=>x.ok).length;return`<div class="hd"><div class="sb">Histoire terminée</div><div class="lg">Bravo !</div></div><div class="c"><b>${esc(s.t)}</b><p>${ok}/${n} bonnes réponses de compréhension${RD.bonus?" · +30 pts de bonus":""}</p><small>Relisez-la dans quelques jours : la deuxième lecture est toujours plus facile.</small></div>${s.d?`<button class="b go" onclick="dl0(${s.id})">🎙 Entretien oral sur l’histoire<br><small>${s.d.turns.length} questions · objectif : 5 min de parole</small></button>`:""}<button class="b" onclick="nv('home')">🏠 Accueil</button><button class="b" onclick="nv('rd')">📖 Autres histoires</button>`}
+ if(RD.done){const ok=Object.values(r.a).filter(x=>x.ok).length;return`<div class="hd"><div class="sb">Histoire terminée</div><div class="lg">Bravo !</div></div><div class="c"><b>${esc(s.t)}</b><p>${ok}/${n} bonnes réponses de compréhension${RD.bonus?" · +30 pts de bonus":""}</p><small>Relisez-la dans quelques jours : la deuxième lecture est toujours plus facile.</small></div>${s.dx?`<button class="b go" onclick="dx0(${s.id})">🗣 Discussion orale avec Fatou<br><small>100 % à voix haute · environ 8 à 10 min</small></button>`:s.d?`<button class="b go" onclick="dl0(${s.id})">🎙 Entretien oral sur l’histoire<br><small>${s.d.turns.length} questions · objectif : 5 min de parole</small></button>`:""}<button class="b" onclick="nv('home')">🏠 Accueil</button><button class="b" onclick="nv('rd')">📖 Autres histoires</button>`}
  const c=s.ch[RD.c],qa=r.a[RD.c];RD.o=RD.o||{};const o=RD.o[RD.c]=RD.o[RD.c]||rnd(c.q.o);
  const qo=o.map((t,i)=>`<button class="b ${qa?(t==c.q.o[0]?"ok":qa.t==t?"ko":""):""}" ${qa?"disabled":`onclick="rq(${i})"`}>${esc(t)}</button>`).join("");
  return`<div class="row"><button class="b sm" style="margin:0" onclick="sa();cc();V='rd';R(1)">← Histoires</button><span><button class="b sm" onclick="fz(-1)">A−</button><button class="b sm" onclick="fz(1)">A+</button></span></div>
@@ -257,7 +391,7 @@ function cn(d){sa();cc();const s=ST.find(x=>x.id==RD.id),r=S.rd[s.id];
 function ra(){if(RA){sa();R();return}if(!("speechSynthesis"in window)){alert("Voix indisponible sur ce téléphone.");return}
  const s=ST.find(x=>x.id==RD.id),P=s.ch[RD.c].x.map(t=>t.replace(/\[\[(.+?)\|.+?\]\]/g,"$1")),v=pv();let i=0;speechSynthesis.cancel();RA=1;
  const nx=()=>{if(!RA||i>=P.length){RA=0;R();return}const u=new SpeechSynthesisUtterance(P[i++]);if(v)u.voice=v;u.lang=v?v.lang:(S.acc||"en-US");u.rate=.92;u.onend=nx;u.onerror=()=>{RA=0};window._u=u;speechSynthesis.speak(u)};nx();R()}
-function R(top){$("#m").innerHTML=Q?(Q.end?endv():qv()):V=="det"?det():V=="rd"?rlist():V=="st"?story():V=="dl"&&DL?dlv():V=="dic"?dicv():V=="rv"&&RV?rvv():home();if(top)$("#m").scrollTop=0}
+function R(top){$("#m").innerHTML=Q?(Q.end?endv():qv()):V=="det"?det():V=="rd"?rlist():V=="st"?story():V=="dl"&&DL?dlv():V=="dx"&&DX?dxv():V=="dic"?dicv():V=="rv"&&RV?rvv():home();if(top)$("#m").scrollTop=0}
 // ---------- Exercices ----------
 const TT={til:["🧩 Reconstruis la phrase","Touchez les mots dans le bon ordre (attention aux intrus)."],dic:["🎧 Dictée express","Écoutez, puis reconstruisez la phrase sans aide écrite."],lis:["🎧 Écoute et devine","Écoutez la phrase, puis choisissez son sens."],spk:["🎤 Répète comme un pro","Écoutez le modèle, puis dites la phrase à voix haute."],trs:["🗣️ Dis-le en anglais","Dites cette phrase en anglais, à voix haute."],clo:["✏️ Mot manquant","Choisissez le mot qui complète la phrase."],qcm:["🎯 Phrase à trou","Choisissez la bonne réponse."],par:["🃏 Paires éclair","Associez chaque mot anglais à son sens."],err:["🔍 Chasse à l’erreur","Touchez le ou les mots fautifs, puis validez."],sce:["🚧 Mise en situation","Quelle réponse est juste ET naturelle ?"],ord:["📋 Texte en puzzle","Touchez les phrases dans l’ordre logique du texte."]};
 const AU=()=>`<div class="g2"><button class="b" onclick="sy(.95)">🔊 Écouter</button><button class="b" onclick="sy(.65)">🐢 Lent</button></div>${"speechSynthesis"in window?"":"<small>Voix indisponible sur ce téléphone.</small>"}`;
