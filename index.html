@@ -56,7 +56,7 @@ const dt=i=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4-(i||0)*864e5)
 function sim(a,b){a=nm(a);b=nm(b);if(!a)return 0;const x=a.split(" "),y=b.split(" "),m={};let c=0;y.forEach(w=>m[w]=(m[w]||0)+1);x.forEach(w=>{if(m[w]>0){c++;m[w]--}});return 2*c/(x.length+y.length)}
 let S={pts:0,days:[],n:0,ok:0,trap:[],h:[],pd:{},rd:{},fs:19},LS=[],ST=[],Q=null,LOAD=1,V="home",RD=null,RA=0,DL=null;
 try{Object.assign(S,JSON.parse(localStorage.getItem("se-s")||"{}"))}catch(e){}
-S.dic=S.dic||[];S.l50=S.l50||{};
+S.dic=S.dic||[];S.l50=S.l50||{};S.gm=S.gm||{};
 const sv=()=>{try{localStorage.setItem("se-s",JSON.stringify(S))}catch(e){}};
 const ORAL=["lis","dic","spk","trs"],WRIT=["til","clo","qcm","par","err","sce","ord"],B2=10000;
 const RK=[[0,"⚓","Novice"],[600,"🚢","Matelot"],[1800,"🏗️","Chef de quai"],[3600,"🧭","Officier"],[6000,"👑","Capitaine"]];
@@ -119,7 +119,7 @@ function go(m){let it=[],cnt=0,lid=0;
  if(!it.length){alert("Aucun exercice disponible. Actualisez les leçons.");return}
  Q={it,i:0,sc:0,ok:0,strk:0,trap:m===1?1:0,cnt,lid};ss(0);sv();ini();R(1)}
 function rs(){if(!S.sess)return;Q=Object.assign({},S.sess,{fb:null,end:0});if(Q.i>=Q.it.length){Q.end=1;fq();R(1);return}ini();R(1)}
-function fq(){if(Q.cnt&&Q.lid)S.l50[Q.lid]=1;S.sess=null;sv();snd(Q.ok/Q.it.length>=.6?"end":"low")}
+function fq(){if(Q.cnt){if(Q.lid)S.l50[Q.lid]=1;S.sess=null}if(Q.gm){const g=S.gm[Q.gm]=S.gm[Q.gm]||{n:0},pc=Math.round(100*Q.ok/Q.it.length);g.n++;g.last=pc;g.best=Math.max(g.best||0,pc);g.d=td()}sv();snd(Q.ok/Q.it.length>=.6?"end":"low")}
 function ini(){const e=Q.it[Q.i];Q.fb=null;Q.t0=Date.now();const s=Q.s={};
  if(["qcm","sce","lis","clo"].includes(e.k))s.o=rnd(e.o);
  if(e.k=="til"||e.k=="dic"){s.ch=rnd([...tk(e.en),...(e.ex||[])].map(w=>({w})));s.a=[]}
@@ -134,6 +134,7 @@ ${S.sess?`<button class="b go" onclick="rs()">▶ Reprendre ma séance ${S.sess.
 ${pend()&&!(S.sess&&S.sess.cnt)?`<button class="b go" onclick="go('L')">🎯 Séance de la leçon ${pend().id}<br><small>50 questions · compte pour votre niveau B2</small></button>`:`<p class="mu" style="margin:0 0 8px">🎯 Prochaine séance de 50 questions : dès votre prochaine leçon.</p>`}
 <button class="b" onclick="go()">🔁 Révision<br><small>20 questions · ne compte pas pour le niveau</small></button>
 <button class="b" onclick="nv('rd')">📖 Lecture<br><small>${s?"« "+esc(s.t)+" » · ≈ "+sMin(s)+" min · "+(r.fin?"✔ terminée":r.a&&Object.keys(r.a).length?"à reprendre":"nouvelle histoire"):"Aucune histoire pour l’instant"}</small></button>
+<button class="b" onclick="nv('gm')">🧠 Grammaire<br><small>${GL.length?GL.length+" leçons · "+GL.filter(g=>(S.gm[g.id]||{}).best>=80).length+" acquises":"explications, exemples et exercices"}</small></button>
 <button class="b" onclick="nv('dic')">📒 Mon dictionnaire<br><small>${S.dic.length?S.dic.length+" mot"+(S.dic.length>1?"s":"")+" · réviser":"ajoutez les mots qui vous plaisent pendant la lecture"}</small></button>
 ${S.trap.length?`<button class="b" onclick="go(1)">🎯 Mes pièges (${S.trap.length})</button>`:""}
 <button class="b" onclick="nv('det')" style="text-align:center"><small>📊 Détails et réglages</small></button>`}
@@ -234,7 +235,18 @@ const GR=[
 ["mchx",/\bmuch (expenses|bills|savings|products|goals|friends)\b/,"many $1"],
 ["afw",/\ba few (money|time|water|information|advice)\b/,"a little $1"],
 ["tmuch",/\btoo much (expensive|high|cheap|difficult|big|small)\b/,"too $1"],
-["tryg",/\btry to (saving|spending|managing|paying|writing)\b/,(m,v)=>"try to "+({saving:"save",spending:"spend",managing:"manage",paying:"pay",writing:"write"})[v]]];
+["tryg",/\btry to (saving|spending|managing|paying|writing)\b/,(m,v)=>"try to "+({saving:"save",spending:"spend",managing:"manage",paying:"pay",writing:"write"})[v]],
+["dnev",/\b(?:don t|do not|dont|doesn t|does not) never\b/,"never"],
+["atD",/\bat (monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/,"on $1"],
+["inD",/\bin (monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/,"on $1"],
+["onP",/\bon (the morning|the evening|the afternoon|morning|evening)\b/,(m,w)=>"in "+(w.startsWith("the ")?w:"the "+w)],
+["adv1",/\b(he|she|it) (always|usually|often|sometimes|rarely|never) is\b/,"$1 is $2"],
+["adv2",/\b(you|we|they) (always|usually|often|sometimes|rarely|never) are\b/,"$1 are $2"],
+["adv3",/\bi (always|usually|often|sometimes|rarely|never) am\b/,"i am $1"],
+["isadv",/\b(he|she|it) is (usually|always|often|sometimes|rarely|never) (arrives|works|starts|goes|comes|finishes|wakes)\b/,"$1 $2 $3"],
+["gohome",/\bgo to home\b/,"go home"],
+["goat",/\bgo at (work|school|home)\b/,(m,w)=>w=="home"?"go home":"go to "+w],
+["tkb",/\btake (?:a |the )?(breakfast|lunch|dinner)\b/,"have $1"]];
 function dxFind(seg){if(!DX||Date.now()-DX.lf<20000)return null;const n=nm(seg);if(n.split(" ").length<3)return null;
  for(const [id,re,rp] of GR){if((DX.rc[id]||0)>=2)continue;const m=re.exec(n);if(!m)continue;
   const pre=n.slice(0,m.index).split(" ").filter(Boolean).slice(-3),post=n.slice(m.index+m[0].length).split(" ").filter(Boolean).slice(0,2),
@@ -356,6 +368,31 @@ function rdTog(){RA?rdPause():rdPlay()}
 function rdSk(d){const it=rdIt(),was=RA;if(!it.length)return;if(was){RA=0;RT++;speechSynthesis.cancel()}
  let{p,s}=RP;s+=d;if(s<0){p=Math.max(0,p-1);s=it[p].s.length-1}else if(s>=it[p].s.length){p++;s=0}if(p>=it.length){p=it.length-1;s=Math.max(0,it[p].s.length-1)}RP={p,s};const P=it[p],x=P.s[s]||[0,0];rdHl(P.p,x[0],x[1]);rdUi();if(was)rdPlay()}
 function rdSp(){const v=[.75,.92,1.1],i=Math.max(0,v.indexOf(S.rr||.92));S.rr=v[(i+1)%3];sv();const b=$("#rsp");if(b)b.textContent="🐢 "+["Lent","Normal","Rapide"][v.indexOf(S.rr)]}
+// ---------- Menu Grammaire ----------
+let GL=[],GP=0;
+const gf=id=>{const f=(S.gm[id]||{}).f,L=f?Object.entries(f).sort((a,b)=>b[1]-a[1]).slice(0,3):[];return L.length?`<div class="c"><b>🔁 Vos erreurs fréquentes sur cette leçon</b>${L.map(([k,n])=>`<div class="row" style="margin:6px 0 0"><span>${esc(k)}</span><span style="color:var(--ko)">×${n}</span></div>`).join("")}<small>Elles disparaissent quand vous les réussissez.</small></div>`:""},
+gst=id=>{const s=S.gm[id]||{};return s.best>=80?"✔ Acquise ("+s.best+" %)":s.n?"Exercices : "+s.last+" % · à retravailler":s.r?"Lue · exercices à faire":"À découvrir"};
+function gml(){const n=GL.filter(g=>(S.gm[g.id]||{}).best>=80).length;
+ return`<button class="b sm" style="margin:0 0 10px" onclick="nv('home')">← Accueil</button><h2 class="ct">🧠 Grammaire</h2><p class="mu">${GL.length} leçon${GL.length>1?"s":""} · ${n} acquise${n>1?"s":""}. Une leçon est acquise à partir de 80 % à la série d’exercices, qui demande de produire des phrases et pas seulement de les reconnaître.</p>`
+ +(GL.length?GL.slice().reverse().map(g=>`<button class="b" onclick="gmo(${g.id})"><b>Leçon ${g.id} · ${esc(g.t)}</b><br><small>${g.d||""} · ${gst(g.id)}</small></button>`).join(""):`<div class="c">Aucune leçon de grammaire pour l’instant. Actualisez depuis « Détails et réglages ».</div>`)}
+function gmo(id){GP=id;const s=S.gm[id]=S.gm[id]||{n:0};if(!s.r){s.r=1;sv()}sa();cc();V="gp";R(1)}
+function gmp(){const g=GL.find(x=>x.id==GP);if(!g){V="gm";return gml()}
+ return`<button class="b sm" style="margin:0 0 10px" onclick="nv('gm')">← Grammaire</button><div class="mu">Leçon ${g.id} · ${g.d||""} · ${gst(g.id)}</div><h2 class="ct">${esc(g.t)}</h2>
+<div class="c"><b>📘 Explication</b><p style="margin:6px 0 0">${esc(g.e)}</p></div>
+<div class="c"><b>🧱 Structure</b><p style="margin:6px 0 0;color:var(--ac);font-weight:600">${esc(g.s)}</p></div>
+<div class="c"><b>💬 Exemples</b>${g.ex.map(x=>`<div style="margin-top:10px"><div class="row" style="margin:0"><b style="font-size:18px">${esc(x[0])}</b><span class="x" onclick="say(this.dataset.t,.85)" data-t="${esc(x[0])}">🔊</span></div><small>${esc(x[1])}</small></div>`).join("")}</div>
+<div class="c" style="border-color:var(--go)"><b>⚠️ Point de vigilance</b><p style="margin:6px 0 0">${esc(g.v)}</p></div>
+${gf(g.id)}<button class="b go" onclick="gmstart(${g.id})">✏️ Faire la série d’exercices (10)</button>`}
+function gmstart(id){const g=GL.find(x=>x.id==id);if(!g)return;const L=LS.find(x=>x.id==id)||{},mk=(k,o)=>Object.assign({k,l:id,gm:1},o);
+ const qs=rnd([...(g.q||[]),...(L.q||[])]).slice(0,3).map(q=>mk("qcm",{q:q.q,o:q.o,e:q.e,t:q.t||g.t})),
+ xs=rnd([...(g.x||[]),...(L.x||[])]).slice(0,2).map(x=>mk("err",x)),
+ ts=rnd(g.ex).map(e=>mk("til",{en:e[0],fr:e[1],ex:[]})),
+ os=rnd(g.ex).slice(0,2).map(e=>mk("trs",{en:e[0],fr:e[1]}));
+ const it=[...qs,...xs,...ts,...os];it.forEach(e=>e.key=e.l+e.k+(e.en||e.q||e.w||"").slice(0,40));
+ if(!it.length){alert("Aucun exercice disponible.");return}
+ Q={it,i:0,sc:0,ok:0,strk:0,trap:0,cnt:0,lid:0,gm:id};ini();R(1)}
+function gend(){const g=GL.find(x=>x.id==Q.gm),n=Q.it.length,pc=Math.round(100*Q.ok/n),acq=pc>=80;
+ return`<div class="hd"><div class="sb">Série de grammaire terminée</div><div class="lg">${acq?"Leçon maîtrisée !":pc>=60?"Presque !":"À retravailler"}</div></div><div class="c"><div class="big">${Q.ok}/${n}</div><div class="mu">${pc} % de réussite · ${esc(g.t)}</div><p>${acq?"✔ Cette leçon est considérée comme acquise : vous avez réussi à produire la structure, pas seulement à la reconnaître.":"Relisez l’explication et le point de vigilance, puis refaites une série. Une leçon est acquise à partir de 80 %."}</p><small>Cette série ne compte pas pour le niveau B2 : elle sert à comprendre et à retenir.</small></div><button class="b go" onclick="gmo(${g.id})">📖 Revoir l’explication</button><button class="b" onclick="gmstart(${g.id})">🔁 Refaire une série</button><button class="b" onclick="Q=null;nv('gm')">🧠 Toutes les leçons de grammaire</button>`}
 function fz(d){S.fs=Math.max(16,Math.min(28,S.fs+d*2));sv();R()}
 function rlist(){return`<button class="b sm" style="margin:0 0 10px" onclick="nv('home')">← Accueil</button><h2 class="ct">📖 Lecture</h2><button class="b" onclick="nv('dic')">📒 Mon dictionnaire (${S.dic.length})</button>`+(ST.length?ST.slice().reverse().map(s=>{const r=S.rd[s.id]||{},d=r.a?Object.keys(r.a).length:0;return`<button class="b" onclick="op(${s.id})"><b>${esc(s.t)}</b><br><small>Leçon ${s.id} · ${s.ch.length} chapitres · ≈ ${sMin(s)} min · ${r.fin?"✔ terminée":d?"chapitre "+(Math.min(r.c||0,s.ch.length-1)+1)+"/"+s.ch.length:"nouvelle"}</small></button>${r.fin&&s.dx?`<button class="b" onclick="dx0(${s.id})">🗣 Discussion orale avec ${esc(s.dx.who||"votre coach")}</button>`:r.fin&&s.d?`<button class="b" onclick="dl0(${s.id})">🎙 Entretien oral sur cette histoire</button>`:""}`}).join(""):`<div class="c">Aucune histoire pour l’instant. Actualisez depuis « Détails et réglages ».</div>`)}
 function op(id){RP={p:0,s:0};RLP=-1;const r=S.rd[id]||{};RD={id,c:r.fin?0:(r.c||0)};V="st";R(1)}
@@ -421,7 +458,7 @@ function rq(i){const s=ST.find(x=>x.id==RD.id),r=S.rd[s.id],c=s.ch[RD.c];if(r.a[
 function cn(d){sa();cc();RP={p:0,s:0};RLP=-1;const s=ST.find(x=>x.id==RD.id),r=S.rd[s.id];
  if(d>0&&RD.c==s.ch.length-1){if(!r.fin){r.fin=1;S.pts+=30;S.pd[td()]=(S.pd[td()]||0)+30;RD.bonus=1;snd("end")}RD.done=1;sv();R(1);return}
  RD.c=Math.max(0,RD.c+d);r.c=RD.c;sv();R(1)}
-function R(top){$("#m").innerHTML=Q?(Q.end?endv():qv()):V=="det"?det():V=="rd"?rlist():V=="st"?story():V=="dl"&&DL?dlv():V=="dx"&&DX?dxv():V=="dic"?dicv():V=="rv"&&RV?rvv():home();if(top)$("#m").scrollTop=0}
+function R(top){$("#m").innerHTML=Q?(Q.end?endv():qv()):V=="det"?det():V=="rd"?rlist():V=="st"?story():V=="dl"&&DL?dlv():V=="dx"&&DX?dxv():V=="gm"?gml():V=="gp"?gmp():V=="dic"?dicv():V=="rv"&&RV?rvv():home();if(top)$("#m").scrollTop=0}
 // ---------- Exercices ----------
 const TT={til:["🧩 Reconstruis la phrase","Touchez les mots dans le bon ordre (attention aux intrus)."],dic:["🎧 Dictée express","Écoutez, puis reconstruisez la phrase sans aide écrite."],lis:["🎧 Écoute et devine","Écoutez la phrase, puis choisissez son sens."],spk:["🎤 Répète comme un pro","Écoutez le modèle, puis dites la phrase à voix haute."],trs:["🗣️ Dis-le en anglais","Dites cette phrase en anglais, à voix haute."],clo:["✏️ Mot manquant","Choisissez le mot qui complète la phrase."],qcm:["🎯 Phrase à trou","Choisissez la bonne réponse."],par:["🃏 Paires éclair","Associez chaque mot anglais à son sens."],err:["🔍 Chasse à l’erreur","Touchez le ou les mots fautifs, puis validez."],sce:["🚧 Mise en situation","Quelle réponse est juste ET naturelle ?"],ord:["📋 Texte en puzzle","Touchez les phrases dans l’ordre logique du texte."]};
 const AU=()=>`<div class="g2"><button class="b" onclick="sy(.95)">🔊 Écouter</button><button class="b" onclick="sy(.65)">🐢 Lent</button></div>${"speechSynthesis"in window?"":"<small>Voix indisponible sur ce téléphone.</small>"}`;
@@ -436,12 +473,12 @@ par:(e,s)=>`<div class="gr">${s.c.map((x,i)=>`<button class="cd ${s.m.includes(i
 err:(e,s)=>`<div>${s.tk.map((w,i)=>`<span class="ch ${s.sel.includes(i)?"bad":""}" onclick="et(${i})">${esc(w)}</span>`).join("")}</div><button class="b go" style="margin-top:12px" onclick="ev()">Valider</button>`,
 ord:(e,s)=>`<div class="box">${s.a.map((i,j)=>`<div class="ch on" onclick="orm(${j})">${j+1}. ${esc(s.ch[i].s)}</div>`).join("")}</div>${s.ch.map((c,i)=>`<div class="ch ${s.a.includes(i)?"gh":""}" onclick="oa(${i})">${esc(c.s)}</div>`).join("")}<button class="b go" style="margin-top:12px" onclick="ov()">Vérifier</button>`};
 function qv(){const e=Q.it[Q.i],T=TT[e.k];
- return`<div class="pr"><i style="width:${Q.i/Q.it.length*100}%"></i></div><div class="row"><span class="t">${T[0]}${ORAL.includes(e.k)?" · ORAL":""}</span><span class="mu">${Q.i+1}/${Q.it.length} · ${Q.cnt?Q.sc+" pts":"révision"} <b onclick="if(confirm(${Q.cnt?"'Quitter ? Votre évaluation est enregistrée : vous pourrez la reprendre.'":"'Quitter cette révision ?'"})){Q=null;R(1)}" style="padding:6px 8px">✕</b></span></div><div class="c"><div class="mu">${T[1]}</div>${HD[e.k](e)}</div>`
+ return`<div class="pr"><i style="width:${Q.i/Q.it.length*100}%"></i></div><div class="row"><span class="t">${T[0]}${ORAL.includes(e.k)?" · ORAL":""}</span><span class="mu">${Q.i+1}/${Q.it.length} · ${Q.cnt?Q.sc+" pts":Q.gm?"grammaire":"révision"} <b onclick="if(confirm(${Q.cnt?"'Quitter ? Votre évaluation est enregistrée : vous pourrez la reprendre.'":"'Quitter cette révision ?'"})){Q=null;R(1)}" style="padding:6px 8px">✕</b></span></div><div class="c"><div class="mu">${T[1]}</div>${HD[e.k](e)}</div>`
  +(Q.fb?Q.fb+`<button class="b go" onclick="nx()">${Q.i+1<Q.it.length?"Suivant ➜":"Voir mon résultat"}</button>`:BD[e.k](e,Q.s))}
 // ---------- Réponses ----------
 function fin(ok,h,pts){const e=Q.it[Q.i];Q.ok+=ok?1:0;Q.strk=ok?Q.strk+1:0;let p=ok?(pts==null?PT[e.k]:pts):0;if(ok&&!ORAL.includes(e.k)&&Date.now()-Q.t0<=15000)p+=2;if(ok&&Q.strk>2)p+=Math.min(Q.strk-2,5);
  Q.sc+=p;if(Q.cnt){S.pts+=p;S.n++;S.ok+=ok?1:0;S.h.push([ORAL.includes(e.k)?1:0,ok?1:0]);S.h=S.h.slice(-150);S.pd[td()]=(S.pd[td()]||0)+p}if(!S.days.includes(td()))S.days.push(td());
- S.trap=S.trap.filter(t=>t.key!=e.key);if(!ok&&e.k!="par")S.trap.push(e);S.trap=S.trap.slice(-30);ss(1);sv();snd(ok?(Q.strk>2?"top":"ok"):"ko");
+ S.trap=S.trap.filter(t=>t.key!=e.key);if(!ok&&e.k!="par")S.trap.push(e);S.trap=S.trap.slice(-30);if(Q.gm){const g=S.gm[Q.gm]=S.gm[Q.gm]||{n:0},k=String(e.k=="err"?e.w:e.k=="qcm"?e.q:(e.en||e.fr||e.k)).slice(0,70);g.f=g.f||{};if(!ok)g.f[k]=(g.f[k]||0)+1;else if(g.f[k]){g.f[k]--;if(!g.f[k])delete g.f[k]}}ss(1);sv();snd(ok?(Q.strk>2?"top":"ok"):"ko");
  Q.fb=`<div class="fb ${ok?"ok":"ko"}"><b>${ok?rnd(["Bien joué !","Parfait !","Excellent !","Au top !"])[0]:"Pas tout à fait"}${p?" +"+p+" pts":""}</b>${Q.strk>2?" 🔥":""}<br>${h}</div>`;R()}
 function mc(i){const e=Q.it[Q.i],c=e.k=="lis"?e.fr:e.k=="clo"?e.a:e.o[0],ok=Q.s.o[i]==c;
  const h=e.k=="lis"?`<b>${esc(e.en)}</b><br>${esc(e.fr)}`:e.k=="clo"?`<b>${esc(e.full)}</b><br>${esc(e.fr)}`:e.k=="qcm"?`Bonne réponse : <b>${esc(c)}</b><br>${esc(e.e)}`:`Meilleure réponse : <b>${esc(c)}</b><br>${esc(e.n)}`;fin(ok,h)}
@@ -473,13 +510,13 @@ function ev(){const e=Q.it[Q.i],t=Q.s.tk,b=tk(e.b).map(nm),n=t.map(nm);let st=0;
 function oa(i){if(!Q.s.a.includes(i))Q.s.a.push(i);R()}function orm(j){Q.s.a.splice(j,1);R()}
 function ov(){const e=Q.it[Q.i],s=Q.s;if(!s.a.length)return;fin(s.a.length==s.ch.length&&s.a.every((x,k)=>s.ch[x].i==k),"Ordre correct :<br>"+e.r.map((x,k)=>(k+1)+". "+esc(x)).join("<br>"))}
 function nx(){Q.i++;if(Q.i>=Q.it.length){Q.end=1;fq();R(1)}else{ini();R(1)}}
-function endv(){const n=Q.it.length,a=Q.ok/n,p=prog().p;
+function endv(){if(Q.gm)return gend();const n=Q.it.length,a=Q.ok/n,p=prog().p;
  return`<div class="hd"><div class="sb">${Q.cnt?"Séance de la leçon "+Q.lid+" terminée":"Révision terminée"}</div><div class="lg">${a>=.9?"Magnifique !":a>=.6?"Bon travail !":"Continuez, ça vient !"}</div></div><div class="c"><div class="big">${Q.ok}/${n}</div><div class="mu">${Math.round(a*100)} % de réussite${Q.cnt?" · +"+Q.sc+" pts":""}</div>${Q.cnt?`<p><b>${lv(p)}</b> · ${Math.floor(p)} % du chemin vers le B2</p>`:`<p class="mu">Cette révision ne compte pas pour votre niveau : elle sert à retenir.</p>`}${S.trap.length?`<small>🎯 ${S.trap.length} piège${S.trap.length>1?"s":""} à rattraper</small>`:""}</div>${Q.cnt?"":`<button class="b go" onclick="go(Q.trap?1:0)">▶ Une autre révision</button>`}<button class="b ${Q.cnt?"go":""}" onclick="Q=null;R(1)">🏠 Accueil</button>`}
 // ---------- Chargement des leçons (p-1.json, p-2.json, …) ----------
-async function ld(){LOAD=1;if(!Q)R();let L=[],T=[];
- try{for(let i=1;i<200;i++){const r=await fetch("p-"+i+".json",{cache:"no-store"});if(!r.ok)break;const j=await r.json();L.push(...(Array.isArray(j)?j:j.lessons||(j.stories?[]:[j])));T.push(...(j.stories||[]))}}catch(e){}
- if(L.length||T.length){try{localStorage.setItem("se-l",JSON.stringify(L));localStorage.setItem("se-t",JSON.stringify(T))}catch(e){}}else{try{L=JSON.parse(localStorage.getItem("se-l")||"[]");T=JSON.parse(localStorage.getItem("se-t")||"[]")}catch(e){}}
- LS=L.sort((a,b)=>a.id-b.id);ST=T.sort((a,b)=>a.id-b.id);LOAD=0;if(!Q)R()}
+async function ld(){LOAD=1;if(!Q)R();let L=[],T=[],G=[];
+ try{for(let i=1;i<200;i++){const r=await fetch("p-"+i+".json",{cache:"no-store"});if(!r.ok)break;const j=await r.json();L.push(...(Array.isArray(j)?j:j.lessons||(j.stories?[]:[j])));T.push(...(j.stories||[]));G.push(...(j.grammar||[]))}}catch(e){}
+ if(L.length||T.length||G.length){try{localStorage.setItem("se-l",JSON.stringify(L));localStorage.setItem("se-t",JSON.stringify(T));localStorage.setItem("se-g",JSON.stringify(G))}catch(e){}}else{try{L=JSON.parse(localStorage.getItem("se-l")||"[]");T=JSON.parse(localStorage.getItem("se-t")||"[]");G=JSON.parse(localStorage.getItem("se-g")||"[]")}catch(e){}}
+ LS=L.sort((a,b)=>a.id-b.id);ST=T.sort((a,b)=>a.id-b.id);GL=Object.values(G.reduce((o,g)=>(o[g.id]=g,o),{})).sort((a,b)=>a.id-b.id);LOAD=0;if(!Q)R()}
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 R();ld();
 </script></body></html>
